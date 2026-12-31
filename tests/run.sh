@@ -47,7 +47,7 @@ fresh() {
   fi
 }
 
-MODS="terminal-look full-screen voice-auto-on tasks-open"
+MODS="terminal-look full-screen voice-auto-on tasks-open chrome-bar-close chrome-auto-allow"
 if [ -n "${HERMES_SRC:-}" ]; then MODS="$MODS waveform-fix"; fi
 
 for kind in rich bare; do
@@ -106,8 +106,33 @@ say_voice "hermes doctor" | grep -F 'ARGS[doctor] TYPED[]' >/dev/null; ok "voice
 fresh menu bare
 # shellcheck disable=SC2016
 R="$ROOT" pty /bin/zsh -fc '/usr/bin/perl -e '"'"'for (split //, "3 5\n") { ioctl(STDIN, 0x80017472, $_) }'"'"'; "$R/install.sh"' >/dev/null
-[ -d "$HOME/.matrix-enabler/state/voice-auto-on" ] && [ -d "$HOME/.matrix-enabler/state/tasks-open" ] &&
-  [ ! -d "$HOME/.matrix-enabler/state/terminal-look" ]; ok "menu installs what was picked" $?
+[ "$(cd "$HOME/.matrix-enabler/state" && echo ./*/)" = "./tasks-open/ ./voice-auto-on/" ] && r=0 || r=1
+ok "menu installs what was picked" $r
+
+fresh enter bare
+# shellcheck disable=SC2016
+R="$ROOT" pty /bin/zsh -fc '/usr/bin/perl -e '"'"'ioctl(STDIN, 0x80017472, $_ = "\n")'"'"'; "$R/install.sh" --no-chrome-auto-allow --dry-run' > "$T/out"
+grep -q 'chrome-bar-close: would' "$T/out" && ! grep -q 'chrome-auto-allow: would' "$T/out"; ok "menu: Enter picks the default set, --no-chrome-auto-allow is kept" $?
+
+# Chrome helper: matching rules, and one program that only gets the jobs that were installed.
+cp "$ROOT/tests/match.swift" "$T/main.swift"   # swiftc wants this name for a file that runs
+swiftc -o "$T/match" "$ROOT/lib/chrome-helper/match.swift" "$T/main.swift"
+"$T/match"; ok "chrome: matches only the bar's X and the box's Allow" $?
+# shellcheck disable=SC1003
+jobs_are() { [ "$(plutil -extract ProgramArguments json -o - "$HOME/Library/LaunchAgents/local.matrix-enabler.chrome.plist" | tr -d '[]"\\' | cut -d, -f2-)" = "$1" ]; }
+fresh chrome bare; snap before
+"$ROOT/install.sh" --chrome-bar-close > "$T/out"; jobs_are --close-bar && ! grep -q WARNING "$T/out"; ok "chrome: bar module alone never allows" $?
+SUM="$(shasum "$HOME/.matrix-enabler/chrome/matrix-enabler-chrome")"
+"$ROOT/install.sh" --chrome-auto-allow > "$T/out"; r=$?
+jobs_are --close-bar,--allow || r=1
+grep -q 'Any program on this Mac could then control Chrome' "$T/out" && grep -q 'uninstall.sh --chrome-auto-allow' "$T/out" || r=1
+[ "$SUM" = "$(shasum "$HOME/.matrix-enabler/chrome/matrix-enabler-chrome")" ] || r=1; ok "chrome: auto-allow warns, is added, no second build" $r
+"$ROOT/uninstall.sh" --chrome-auto-allow >/dev/null; jobs_are --close-bar; ok "chrome: removing auto-allow keeps the bar module" $?
+"$ROOT/install.sh" --chrome-auto-allow >/dev/null; "$ROOT/uninstall.sh" --chrome-bar-close >/dev/null; jobs_are --allow; ok "chrome: removing the bar module keeps auto-allow" $?
+"$ROOT/uninstall.sh" >/dev/null; snap after; same before after && [ ! -e "$HOME/.matrix-enabler/chrome" ]; ok "chrome: nothing is left after both" $?
+printf '#!/bin/bash\nexit 2\n' > "$T/bin/xcode-select"; chmod +x "$T/bin/xcode-select"
+! "$ROOT/install.sh" --chrome-bar-close >/dev/null 2>&1; r=$?; snap after; same before after || r=1
+rm "$T/bin/xcode-select"; ok "chrome: stops cleanly without Command Line Tools" $r
 
 # An existing hermes alias, and a linked .zshrc.
 fresh alias rich; echo 'alias hermes=foo' > "$HOME/.zshrc"; snap before
@@ -118,6 +143,8 @@ fresh link rich; mv "$HOME/.zshrc" "$HOME/real"; ln -s real "$HOME/.zshrc"
 # --all leaves out waveform-fix, echo-cancel is a placeholder, bad input fails.
 fresh misc bare
 "$ROOT/install.sh" --all --dry-run > "$T/out" 2>&1; ! grep -q waveform "$T/out"; ok "--all leaves out waveform-fix" $?
+grep -q 'chrome-auto-allow: would' "$T/out" && grep -q WARNING "$T/out"; ok "--all has chrome-auto-allow, with its warning" $?
+"$ROOT/install.sh" --all --no-chrome-auto-allow --dry-run > "$T/out" 2>&1; grep -q 'chrome-bar-close: would' "$T/out" && ! grep -Eq 'chrome-auto-allow|WARNING' "$T/out"; ok "--no-chrome-auto-allow leaves it out" $?
 "$ROOT/install.sh" --echo-cancel | grep "coming soon" >/dev/null; ok "echo-cancel says coming soon" $?
 ! "$ROOT/install.sh" --nope >/dev/null 2>&1; ok "unknown option fails" $?
 rm "$T/bin/hermes"; rm -rf "$HOME/.hermes"

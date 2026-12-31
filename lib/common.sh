@@ -1,8 +1,8 @@
 # shellcheck shell=bash disable=SC2034
 # Shared helpers for install.sh and uninstall.sh. Works with the bash 3.2 that macOS ships.
 
-ALL_MODULES="terminal-look full-screen voice-auto-on echo-cancel tasks-open waveform-fix"
-DEFAULT_MODULES="terminal-look full-screen voice-auto-on tasks-open"
+ALL_MODULES="terminal-look full-screen voice-auto-on echo-cancel tasks-open waveform-fix chrome-bar-close chrome-auto-allow"
+DEFAULT_MODULES="terminal-look full-screen voice-auto-on tasks-open chrome-bar-close chrome-auto-allow"
 
 ME_HOME="${MATRIX_ENABLER_HOME:-$HOME/.matrix-enabler}"
 HERMES_DIR="${HERMES_HOME:-$HOME/.hermes}"
@@ -26,6 +26,8 @@ describe() {
     echo-cancel)   echo "coming soon, nothing to install yet" ;;
     tasks-open)    echo "running tasks list opens by itself in the desktop app" ;;
     waveform-fix)  echo "optional, changes the Hermes app source" ;;
+    chrome-bar-close)  echo "closes Chrome's automated test software bar" ;;
+    chrome-auto-allow) echo "clicks Allow on Chrome's remote debugging box (read the warning)" ;;
   esac
 }
 
@@ -57,11 +59,16 @@ $list"; d="$(dirname "$d")"; done
   printf '%s' "$list" >> "$MOD_STATE/dirs"
 }
 
-# Remove folders made by make_dir, only if they are empty.
+# Remove folders made by make_dir, only if they are empty. A folder still in use is
+# handed to the other installed modules, so the last one out removes it.
 drop_dirs() {
+  local d other
   [ -f "$MOD_STATE/dirs" ] || return 0
   sort -r "$MOD_STATE/dirs" | while IFS= read -r d; do
-    if [ -n "$d" ]; then rmdir "$d" 2>/dev/null || true; fi
+    if [ -z "$d" ] || rmdir "$d" 2>/dev/null || [ ! -d "$d" ]; then continue; fi
+    for other in "$STATE"/*/; do
+      if [ "$other" != "$MOD_STATE/" ] && [ -d "$other" ]; then printf '%s\n' "$d" >> "${other}dirs"; fi
+    done
   done
 }
 

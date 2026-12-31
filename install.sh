@@ -16,6 +16,11 @@ With no module flags you get a menu.
   --voice-auto-on   hermes starts with voice mode on
   --tasks-open      running tasks list opens by itself in the desktop app
   --waveform-fix    optional: patches the Hermes app source
+  --chrome-bar-close    closes Chrome's "automated test software" bar
+  --chrome-auto-allow   clicks Allow on Chrome's "Allow remote debugging?" box.
+                        Any program on this Mac could then control Chrome and
+                        the accounts signed in to it.
+  --no-chrome-auto-allow  leave that one out
   --all             everything except waveform-fix
   --dry-run         show what would change, change nothing
   --help            this text
@@ -30,13 +35,14 @@ menu() {
     if installed "$m"; then mark=" [installed]"; fi
     say "  $n) $m: $(describe "$m")$mark"
   done
-  printf 'Numbers with spaces (example: 1 3), a for all except 6, q to quit: '
+  printf 'Numbers with spaces (example: 1 3), Enter or a for all except 6, q to quit: '
   read -r picks || picks=q
+  [ -n "$picks" ] || picks=a
   for p in $picks; do
     case "$p" in
       a|A) CHOSEN="$CHOSEN $DEFAULT_MODULES" ;;
       q|Q) exit 0 ;;
-      [1-6])
+      [1-8])
         n=0
         for m in $ALL_MODULES; do
           n=$((n + 1))
@@ -54,11 +60,13 @@ menu() {
 }
 
 CHOSEN=""
+NO_ALLOW=0
 FAILED=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1 ;;
     --all) CHOSEN="$CHOSEN $DEFAULT_MODULES" ;;
+    --no-chrome-auto-allow) NO_ALLOW=1 ;;
     -h|--help) usage; exit 0 ;;
     --*) is_module "${1#--}" || { usage >&2; die "unknown option $1"; }
          CHOSEN="$CHOSEN ${1#--}" ;;
@@ -73,7 +81,10 @@ if [ -z "$CHOSEN" ]; then
   [ -t 0 ] || { usage >&2; die "no modules chosen."; }
   menu
 fi
-[ -n "$CHOSEN" ] || { say "Nothing chosen."; exit 0; }
+if [ "$NO_ALLOW" -eq 1 ]; then
+  CHOSEN="${CHOSEN//chrome-auto-allow/}"
+fi
+[ -n "${CHOSEN// /}" ] || { say "Nothing chosen."; exit 0; }
 if dry; then say "Dry run: nothing will be changed."; fi
 
 for m in $ALL_MODULES; do
