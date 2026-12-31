@@ -1,0 +1,85 @@
+#!/bin/bash
+# Matrix Enabler installer. Pick modules from the menu or with flags.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib/common.sh
+. "$ROOT/lib/common.sh"
+
+usage() {
+  cat <<'E'
+Usage: ./install.sh [--dry-run] [module flags]
+
+With no module flags you get a menu.
+
+  --terminal-look   green on black Terminal profile that starts Hermes
+  --full-screen     Terminal opens in full screen
+  --voice-auto-on   hermes starts with voice mode on
+  --tasks-open      running tasks list opens by itself in the desktop app
+  --waveform-fix    optional: patches the Hermes app source
+  --all             everything except waveform-fix
+  --dry-run         show what would change, change nothing
+  --help            this text
+E
+}
+
+menu() {
+  local m n=0 picks p mark ans
+  say "Matrix Enabler: choose modules"
+  for m in $ALL_MODULES; do
+    n=$((n + 1)); mark=""
+    if installed "$m"; then mark=" [installed]"; fi
+    say "  $n) $m: $(describe "$m")$mark"
+  done
+  printf 'Numbers with spaces (example: 1 3), a for all except 6, q to quit: '
+  read -r picks || picks=q
+  for p in $picks; do
+    case "$p" in
+      a|A) CHOSEN="$CHOSEN $DEFAULT_MODULES" ;;
+      q|Q) exit 0 ;;
+      [1-6])
+        n=0
+        for m in $ALL_MODULES; do
+          n=$((n + 1))
+          [ "$n" = "$p" ] || continue
+          if [ "$m" = waveform-fix ]; then
+            printf 'waveform-fix edits the Hermes app source, and a Hermes update may drop it. Continue? [y/N] '
+            read -r ans || ans=n
+            case "$ans" in y|Y|yes) ;; *) continue ;; esac
+          fi
+          CHOSEN="$CHOSEN $m"
+        done ;;
+      *) die "'$p' is not a choice." ;;
+    esac
+  done
+}
+
+CHOSEN=""
+FAILED=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) DRY=1 ;;
+    --all) CHOSEN="$CHOSEN $DEFAULT_MODULES" ;;
+    -h|--help) usage; exit 0 ;;
+    --*) is_module "${1#--}" || { usage >&2; die "unknown option $1"; }
+         CHOSEN="$CHOSEN ${1#--}" ;;
+    *) usage >&2; die "unknown option $1" ;;
+  esac
+  shift
+done
+
+check_system
+check_hermes
+if [ -z "$CHOSEN" ]; then
+  [ -t 0 ] || { usage >&2; die "no modules chosen."; }
+  menu
+fi
+[ -n "$CHOSEN" ] || { say "Nothing chosen."; exit 0; }
+if dry; then say "Dry run: nothing will be changed."; fi
+
+for m in $ALL_MODULES; do
+  case " $CHOSEN " in *" $m "*) run_module install "$m" ;; esac
+done
+
+if ! dry && [ -d "$BACKUPS" ]; then say "Backups: $BACKUPS"; fi
+if ! dry; then say "Undo any time with ./uninstall.sh"; fi
+exit "$FAILED"
