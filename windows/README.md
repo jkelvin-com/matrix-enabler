@@ -1,6 +1,6 @@
 # Matrix Enabler for Windows (beta)
 
-v3.6.9.4. On a Mac? Use the [Mac version](../mac/README.md).
+v3.6.9.5. On a Mac? Use the [Mac version](../mac/README.md).
 
 > **Beta. Untested on a real Windows PC.** It was written on a Mac and checked there with fake Windows folders. Expect rough edges, and please [help test it](FIX-WITH-AI.md).
 
@@ -55,7 +55,7 @@ This module is on by default: `-All` and the menu's default choice include it. I
 - [FIX-WITH-AI.md](FIX-WITH-AI.md): a prompt for your own Claude or Hermes to run the installer and repair what breaks.
 - `.\report.ps1`: makes one plain text report with private things taken out and shows it to you. It sends nothing. You choose: open an email draft to [bug-matrix@jkelvin.com](mailto:bug-matrix@jkelvin.com), copy it, or open a [GitHub issue](https://github.com/jkelvin-com/matrix-enabler/issues) draft (issues are public). A long report is put on the clipboard for you to paste. You press send.
 
-`echo-cancel`, `auto-resume` and `passwords-coded` are in the Mac version only.
+`echo-cancel`, `auto-resume`, `passwords-coded`, `auto-handoff`, `mac-alarm`, `eleven-voice` and `subagent-names` are in the Mac version only.
 
 ## Undo
 

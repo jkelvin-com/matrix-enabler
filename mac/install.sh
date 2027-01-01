@@ -29,8 +29,16 @@ With no module flags you get a menu.
   --passwords-coded  optional: types the iCloud Passwords code into Chrome's
                     pop-up. Anything that can open that pop-up then gets past
                     Apple's check.
-  --all             everything except full-screen, waveform-fix, auto-resume and
-                    passwords-coded
+  --auto-handoff    optional, experimental: writes a handoff and carries on in a
+                    fresh chat. Only when you type /handoff-now, until you
+                    switch on that it moves by itself at 45 percent context.
+  --mac-alarm       optional: the Mac rings and calls you until you press Space
+  --eleven-voice    optional: an ElevenLabs voice for spoken replies, with a
+                    louder setting. Needs your own key and uses your credits.
+  --subagent-names  optional: helper sessions get short names with model and
+                    effort
+  --all             everything except full-screen, waveform-fix and the ones from
+                    auto-resume down
   --dry-run         show what would change, change nothing
   --help            this text
 E
@@ -44,14 +52,14 @@ menu() {
     if installed "$m"; then mark=" [installed]"; fi
     say "  $n) $m: $(describe "$m")$mark"
   done
-  printf 'Numbers with spaces (example: 1 3), Enter or a for all except 2, 6, 9 and 10, q to quit: '
+  printf 'Numbers with spaces (example: 1 3), Enter or a for all except 2, 6 and 9 to 14, q to quit: '
   read -r picks || picks=q
   [ -n "$picks" ] || picks=a
   for p in $picks; do
     case "$p" in
       a|A) CHOSEN="$CHOSEN $DEFAULT_MODULES" ;;
       q|Q) exit 0 ;;
-      [1-9]|10)
+      [1-9]|1[0-4])
         n=0
         for m in $ALL_MODULES; do
           n=$((n + 1))

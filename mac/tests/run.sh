@@ -1,7 +1,8 @@
 #!/bin/bash
 # Tests in a throwaway HOME with fake Terminal settings. Your real setup is never touched:
 # launchctl and hermes are stubs, and the defaults stub refuses anything but the fake file.
-# Optional: HERMES_SRC=/path/to/hermes-agent also tests waveform-fix on a copy of one file.
+# Optional: HERMES_SRC=/path/to/hermes-agent, with HERMES_PYTHON, also tests waveform-fix on a copy of one file,
+# and the plugins against the real Hermes code. Nothing here makes a sound or opens a microphone.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(cd "$(mktemp -d)" && pwd -P)"
@@ -50,7 +51,7 @@ fresh() {
   fi
 }
 
-MODS="terminal-look full-screen voice-auto-on echo-cancel tasks-open chrome-bar-close chrome-auto-allow auto-resume passwords-coded"
+MODS="terminal-look full-screen voice-auto-on echo-cancel tasks-open chrome-bar-close chrome-auto-allow auto-resume passwords-coded auto-handoff mac-alarm eleven-voice subagent-names"
 if [ -n "${HERMES_SRC:-}" ]; then MODS="$MODS waveform-fix"; fi
 
 for kind in rich bare; do
@@ -139,6 +140,12 @@ R="$ROOT" pty /bin/zsh -fc '/usr/bin/perl -e '"'"'for (split //, "3 5\n") { ioct
 [ "$(cd "$HOME/.matrix-enabler/state" && echo ./*/)" = "./tasks-open/ ./voice-auto-on/" ] && r=0 || r=1
 ok "menu installs what was picked" $r
 
+fresh menu2 bare; cp "$ROOT/tests/fake-hermes" "$T/bin/hermes"
+# shellcheck disable=SC2016
+R="$ROOT" pty /bin/zsh -fc '/usr/bin/perl -e '"'"'for (split //, "12 14\n") { ioctl(STDIN, 0x80017472, $_) }'"'"'; "$R/install.sh"' >/dev/null
+[ "$(cd "$HOME/.matrix-enabler/state" && echo ./*/)" = "./mac-alarm/ ./subagent-names/" ] && r=0 || r=1
+ok "menu installs the new ones by number" $r
+
 fresh enter bare
 # shellcheck disable=SC2016
 R="$ROOT" pty /bin/zsh -fc '/usr/bin/perl -e '"'"'ioctl(STDIN, 0x80017472, $_ = "\n")'"'"'; "$R/install.sh" --no-chrome-auto-allow --dry-run' > "$T/out"
@@ -178,6 +185,52 @@ mkdir -p "$VP"; echo mine > "$VP/plugin.yaml"; snap before
 ! "$ROOT/install.sh" --echo-cancel >/dev/null 2>&1; r=$?; snap after; same before after || r=1; ok "echo-cancel: plugins of the same name are not touched" $r
 "$PY" "$ROOT/tests/voice_test.py" > "$T/out" 2>&1; r=$?; [ $r -eq 0 ] || cat "$T/out"
 ok "voice: $(grep -Eo 'Ran [0-9]+ tests|skipped.*' "$T/out" | tr '\n' ' ')" $r
+
+# The newer plugin modules: refuse what is not ours, leave nothing when Hermes refuses, keep later edits of config.yaml.
+for m in auto-handoff mac-alarm eleven-voice subagent-names; do
+  fresh "new-$m" rich; snap before
+  FAKE_HERMES_FAIL=1 "$ROOT/install.sh" "--$m" >/dev/null 2>&1; r=$?; snap after; [ $r -ne 0 ] && same before after; ok "$m: nothing is left when Hermes refuses" $?
+  "$ROOT/install.sh" "--$m" > "$T/out"; r=$?
+  echo 'later: 1' >> "$HOME/.hermes/config.yaml"
+  "$ROOT/uninstall.sh" "--$m" >/dev/null || r=1
+  [ "$(cat "$HOME/.hermes/config.yaml")" = "$(printf '# my settings\nvoice:\n  auto_tts: true\nlater: 1')" ] || r=1; ok "$m: later edits of config.yaml survive uninstall" $r
+done
+taken() { mkdir -p "$(dirname "$HOME/.hermes/$2")"; echo mine > "$HOME/.hermes/$2"; snap before
+  ! "$ROOT/install.sh" "--$1" >/dev/null 2>&1; r=$?; snap after; same before after || r=1; ok "$1: your own $2 is not touched" $r; }
+for p in "auto-handoff plugins/auto-handoff" "subagent-names plugins/subagent-names" "mac-alarm plugins/voice-state" \
+         "mac-alarm scripts/mac_alarm.py" "mac-alarm skills/mac-alarm" "eleven-voice scripts/eleven_voice.py"; do
+  fresh "taken-${p//[ \/]/-}" rich
+  # shellcheck disable=SC2086
+  taken $p
+done
+
+# auto-handoff: experimental, and off until it is switched on.
+fresh handoff bare; "$ROOT/install.sh" --auto-handoff > "$T/out"; r=$?
+grep -q 'experimental' "$T/out" && grep -q 'does nothing by itself' "$T/out" || r=1
+sed -n '/^  auto:/,/label/p' "$HOME/.hermes/plugins/auto-handoff/plugin.yaml" | grep -q 'default: false' || r=1; ok "auto-handoff: says it is experimental, off by default" $r
+
+# mac-alarm: the script, the skill and the chosen delivery. Nothing is set and launchd is not asked.
+fresh alarm bare; : > "$T/launchctl.log"
+MATRIX_ENABLER_NOTIFY=telegram "$ROOT/install.sh" --mac-alarm >/dev/null; r=$?
+A="$HOME/.hermes/scripts/mac_alarm.py"
+grep -qF "\"$A\" set 07:30" "$HOME/.hermes/skills/mac-alarm/SKILL.md" && grep -q '"notify": "telegram"' "$HOME/.hermes/mac-alarm/settings.json" || r=1
+[ "$(/usr/bin/python3 "$A" list)" = "No alarms" ] && [ ! -s "$T/launchctl.log" ] || r=1; ok "mac-alarm: script, skill and delivery are in place, no alarm is set" $r
+/usr/bin/python3 "$A" test --silent > "$T/out" 2>&1; r=$?; [ $r -eq 0 ] || cat "$T/out"; ok "mac-alarm: its own silent rehearsal" $r
+/usr/bin/python3 "$ROOT/tests/alarm_test.py" > "$T/out" 2>&1; r=$?; [ $r -eq 0 ] || cat "$T/out"; ok "mac-alarm: $(grep -Eo 'Ran [0-9]+ tests' "$T/out")" $r
+
+# eleven-voice: added but not switched on, and an uninstall gives the old voice back.
+fresh eleven rich; hermes config set tts.provider piper
+"$ROOT/install.sh" --eleven-voice > "$T/out"; r=$?
+[ "$(hermes config get tts.provider)" = piper ] && grep -q 'not switched on yet' "$T/out" || r=1
+hermes config get tts.providers.matrix-eleven.command | grep -qF "$HOME/.hermes/scripts/eleven_voice.py' {input_path} {output_path}" || r=1; ok "eleven-voice: added, your voice stays" $r
+hermes config set tts.provider matrix-eleven; "$ROOT/uninstall.sh" --eleven-voice >/dev/null; r=$?
+[ "$(hermes config get tts.provider)" = piper ] && ! grep -q matrix-eleven "$HOME/.hermes/config.yaml" || r=1; ok "eleven-voice: uninstall gives the old voice back" $r
+/usr/bin/python3 "$ROOT/tests/eleven_test.py" > "$T/out" 2>&1; r=$?; [ $r -eq 0 ] || cat "$T/out"; ok "eleven-voice: $(grep -Eo 'Ran [0-9]+ tests|skipped.*' "$T/out" | tr '\n' ' ')" $r
+
+# The plugins against the real Hermes code, when HERMES_SRC is set.
+for t in handoff_test names_test one_listener/run; do
+  "$PY" "$ROOT/tests/$t.py" > "$T/out" 2>&1; r=$?; [ $r -eq 0 ] || cat "$T/out"; ok "$t: $(grep -Eo 'Ran [0-9]+ tests?|[0-9]+ of [0-9]+ scenarios pass|skipped.*' "$T/out" | tr '\n' ' ')" $r
+done
 
 # passwords-coded: warns, and its text reader works. The pop-up itself needs a person and real windows.
 fresh passwords bare
@@ -248,7 +301,7 @@ V="$(sed -n 's/^## v\([0-9.]*\).*/\1/p' "$ROOT/../CHANGELOG.md" | sed -n 1p)"
 
 # --all leaves out the optional ones, bad input fails.
 fresh misc bare
-"$ROOT/install.sh" --all --dry-run > "$T/out" 2>&1; ! grep -Eq "waveform|auto-resume|full-screen|passwords-coded" "$T/out"; ok "--all leaves out full-screen, waveform-fix, auto-resume and passwords-coded" $?
+"$ROOT/install.sh" --all --dry-run > "$T/out" 2>&1; ! grep -Eq "waveform|auto-resume|full-screen|passwords-coded|auto-handoff|mac-alarm|eleven-voice|subagent-names" "$T/out"; ok "--all leaves out the optional ones" $?
 grep -q 'chrome-auto-allow: would' "$T/out" && grep -q WARNING "$T/out"; ok "--all has chrome-auto-allow, with its warning" $?
 "$ROOT/install.sh" --all --no-chrome-auto-allow --dry-run > "$T/out" 2>&1; grep -q 'chrome-bar-close: would' "$T/out" && ! grep -Eq 'chrome-auto-allow|WARNING' "$T/out"; ok "--no-chrome-auto-allow leaves it out" $?
 ! "$ROOT/install.sh" --nope >/dev/null 2>&1; ok "unknown option fails" $?

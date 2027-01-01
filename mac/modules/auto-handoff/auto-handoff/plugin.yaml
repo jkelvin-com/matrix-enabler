@@ -1,0 +1,21 @@
+name: auto-handoff
+label: Auto Handoff
+kind: standalone
+version: "1.0.0"
+manifest_version: 2
+requires_hermes: ">=0.23.6"
+description: "Experimental, terminal only: when a conversation has used a set share of its context, write a handoff and carry on in a fresh session, with voice and microphone as they were."
+author: Matrix Enabler (unofficial)
+config_schema:
+  auto:
+    type: bool
+    default: false
+    label: Move to a fresh conversation by itself (/handoff-now works either way)
+  percent:
+    type: float
+    default: 45
+    label: Percent of the context window in use at which it moves (keep it under compression.threshold)
+  late_percent:
+    type: float
+    default: 48
+    label: From here on, small reasons to wait (road noise, a half-typed line, a background command) no longer hold it

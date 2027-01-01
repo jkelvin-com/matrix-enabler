@@ -32,8 +32,12 @@ check_system
 [ -n "$CHOSEN" ] || CHOSEN="$ALL_MODULES"
 if dry; then say "Dry run: nothing will be changed."; fi
 
+# Last in, first out: then config.yaml can go back byte for byte.
+ORDER=""
+for m in $ALL_MODULES; do ORDER="$m $ORDER"; done
+
 found=0
-for m in $ALL_MODULES; do
+for m in $ORDER; do
   case " $CHOSEN " in *" $m "*) ;; *) continue ;; esac
   installed "$m" || continue
   found=1

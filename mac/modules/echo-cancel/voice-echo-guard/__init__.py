@@ -2,7 +2,9 @@
 
 echo_guard: replaces ``speech.voice.mode.full_duplex_listen`` for the CLI's talk-over listener with one
 that subtracts the clip being played (see echo_core.py). long_wait: silent, uninterrupted listening for
-``wait_minutes`` instead of three 15 s takes. Nothing in the Hermes source is edited: functions are
+``wait_minutes`` (0: no limit) instead of three 15 s takes. road_mode (off): in a car, only a sound with a moving pitch
+counts as talking over, so water, tyres and wind do not cut the reply. one_listener: the normal recorder and the
+talk-over listener never hold the microphone together. Nothing in the Hermes source is edited: functions are
 wrapped at load, only when they look as expected, and any error hands over to the stock code.
 Settings are read live: ``hermes config set plugins.entries.voice-echo-guard.settings.<key> <value>``.
 """
@@ -12,6 +14,7 @@ import functools
 import inspect
 import logging
 import subprocess
+import sys
 import threading
 import time
 from collections import deque
@@ -19,6 +22,8 @@ from collections import deque
 log = logging.getLogger("voice-echo-guard")
 _MARK = "_voice_echo_guard"
 ISOLATED_BAR = 350.0     # voice isolation leaves near zero between words, and lifts soft speech
+ROAD_MS, ROAD_ROLL_MS = 600, 600     # road_mode: the stretch looked at, and extra audio kept from before it
+ROAD_SHARE = 0.45        # of that stretch must be loud: words have gaps, and the pitch test does the rest
 LEAK = 1.3               # when the reply still leaks through, a person must be this much louder than it
 _CLI = "hermes_cli.cli_voice_mixin"
 _get = lambda key, default: default      # replaced in register()
@@ -85,6 +90,9 @@ def _listen(mode, should_stop, is_playing, on_trigger, multiplier, sustained_ms,
     """Same contract as the stock listener. Raises _Failed only before on_trigger was called."""
     from . import echo_core as ec
     sd, np = mode._import_audio()
+    road = _get("road_mode", False)
+    if road:
+        pre_roll_ms += ROAD_ROLL_MS
     device = mode._input_device()
     rate = mode._default_input_samplerate(sd, device)
     block = int(rate * 0.03)
@@ -142,7 +150,7 @@ def _listen(mode, should_stop, is_playing, on_trigger, multiplier, sustained_ms,
                     phase = "playback" if talking else None
                 elif state == "locating":
                     phase = None                         # under a second; resolves to locked or lost
-                if phase is None:
+                if phase is None or (road and not ec.voiced(guard.out[-ec.EchoCheck.LOOK:])):
                     continue
                 log.info("talk-over: state=%s phase=%s level=%.0f floor=%.0f", state, phase, level, floor)
                 fired = True
@@ -181,6 +189,9 @@ def _listen_isolated(mode, stream, rate, should_stop, is_playing, on_trigger, su
     reply, that voice is compared with the clip being played. Raises _Failed only before on_trigger."""
     from . import echo_core as ec
     _, np = mode._import_audio()
+    road, noise, share = _get("road_mode", False), False, 0.8
+    if road:
+        sustained_ms, pre_roll_ms, share = max(sustained_ms, ROAD_MS), pre_roll_ms + ROAD_ROLL_MS, ROAD_SHARE
     block = int(rate * 0.03)
     need = max(1, sustained_ms // 30)
     check, dec = ec.EchoCheck(), ec.Decimator(rate)
@@ -215,10 +226,15 @@ def _listen_isolated(mode, stream, rate, should_stop, is_playing, on_trigger, su
                 if playing and len(leaks) >= 3:
                     bar = max(bar, LEAK * float(np.percentile(list(leaks), 80)))
                 above.append(level >= bar and grace < 0)
-                if sum(above) < 0.8 * need:
-                    person = 0
+                if sum(above) < share * need:
+                    person, noise = 0, False
                     continue
                 if not above[-1]:
+                    continue
+                if road and not ec.voiced(check.heard, bar):
+                    if not noise:
+                        noise = True
+                        log.info("road noise, no voice yet: level=%.0f bar=%.0f", level, bar)
                     continue
                 if any(c["pcm"] is None and not c.get("bad") for c in clips):
                     continue                              # decoded within a moment
@@ -282,6 +298,15 @@ def _wrap_listen(mode, stock):
             args.apply_defaults()
             stop = args.arguments["should_stop"]
             ours = getattr(stop, "__module__", "") == _CLI and _get("echo_guard", True)
+            cli, told = getattr(_here, "cli", None), args.arguments["on_trigger"]
+            if cli is not None and told is not None:
+                def on_trigger(phase):
+                    told(phase)
+                    if cli._voice_recording:              # the user is heard here: the recorder's copy goes
+                        threading.Thread(target=_drop_take, args=(cli, "the talk-over has this sentence"),
+                                         daemon=True).start()
+                args.arguments["on_trigger"] = on_trigger
+                a, k = (), dict(args.arguments)
         except Exception:
             ours = False
         if ours:
@@ -358,7 +383,7 @@ def _wrap_start(stock):
 
 def _arm(self, rec) -> None:
     rec._guard_expired, rec._max_wait, rec._guard_until = False, 15.0, None
-    minutes = float(_get("wait_minutes", 9) or 0)
+    minutes = float(_get("wait_minutes", 9) or 0) or float("inf")     # 0: until the user ends it
     if _get("long_wait", True) and minutes > 0.75 and getattr(self, "_voice_continuous", False):
         rec._guard_until = self._guard_idle + minutes * 60
 
@@ -388,6 +413,206 @@ def _wrap_stop(stock):
         return out
     setattr(_voice_stop_and_transcribe, _MARK, stock)
     return _voice_stop_and_transcribe
+
+
+# ── one listener ──
+# Stock reopens the recorder after a turn when no talk-over capture is running (_tui_after_turn). That mark is
+# gone once the sentence is queued, which can be long before the turn ends, so the recorder opened inside the next
+# turn, next to its talk-over listener: one sentence became two messages, and the spoken reply came back as the user's.
+_AUTO = "_restart_recording"     # the name of both stock functions that reopen the recorder by themselves
+_STUCK_S = 180.0                 # blocked this long with no turn and no sound: a flag got lost, open anyway
+_SETTLE_S = 0.3                  # quiet this long after a wait (stock's own pause after a reply)
+_VERDICT_S = 1.5                 # a sound in the open take: time to find out whether it is speech
+_here = threading.local()        # .cli: the session whose talk-over listener runs in this thread
+
+
+def _opening(self, step: int) -> None:
+    with _lock:
+        self._guard_opening = getattr(self, "_guard_opening", 0) + step
+
+
+def _speaking(self) -> bool:
+    from speech.voice.mode import is_audio_output_active
+    return not self._voice_tts_done.is_set() or is_audio_output_active()
+
+
+def _busy(self):
+    """Why the recorder must stay closed now, or None."""
+    fd = getattr(self, "_voice_fd_active", None)
+    for why, yes in (("a turn is running", self._agent_running), ("the reply is being spoken", _speaking(self)),
+                     ("talk-over is listening", self._voice_barge_capture.is_set() or (fd is not None and fd.is_set())),
+                     ("a take is being transcribed", self._voice_processing),
+                     ("a message is waiting", not self._pending_input.empty())):
+        if yes:
+            return why
+    return None
+
+
+def _wait_free(self) -> bool:
+    """Hold an automatic reopen until the microphone is free. True: open now (counted in _guard_opening).
+    False: no longer wanted, or another reopen is already waiting."""
+    with _lock:
+        if getattr(self, "_guard_waiting", False):
+            self._guard_again = True
+            return False
+        self._guard_waiting, self._guard_again = True, False
+    told = free = stuck = alone = None
+    armed = 0.0                                           # when a listener was started from here; None: it does not run
+    try:
+        while True:
+            now = time.monotonic()
+            wanted = (self._voice_mode and self._voice_continuous and not self._voice_recording
+                      and not getattr(self, "_should_exit", False))
+            if not wanted:
+                with _lock:
+                    if not self._guard_again:
+                        self._guard_waiting = False
+                        return False
+                    self._guard_again = False
+                continue
+            _opening(self, 1)                             # before the look: a turn that starts now will see it
+            go = False
+            try:
+                why = _busy(self)
+                if why is None:
+                    free = free or now
+                    go = told is None or now - free >= _SETTLE_S
+                else:
+                    free = None
+                    if told is None:
+                        told = why
+                        log.info("recorder held back: %s", why)
+                    if self._agent_running:
+                        self._guard_empty = False         # the long wait starts again after a turn
+                    from speech.voice.mode import is_audio_output_active
+                    stuck = None if self._agent_running or is_audio_output_active() else stuck or now
+                    if stuck is not None and now - stuck > _STUCK_S:
+                        log.warning("recorder opened although %s, for %.0fs already", why, now - stuck)
+                        go = True
+                if go:
+                    return True
+            finally:
+                if not go:
+                    _opening(self, -1)
+            fd = getattr(self, "_voice_fd_active", None)
+            if why is None or (fd is not None and fd.is_set()) or not self._pending_input.empty() \
+                    or not (self._agent_running or _speaking(self)):
+                if armed and alone is None and now - armed > 1.0:
+                    armed = 0.0                           # it ran; after it, another may be needed
+                alone = None
+            else:                                         # the turn goes on and nobody listens (an empty talk-over)
+                alone = alone or now
+                if armed == 0.0 and now - alone > 0.5:
+                    armed = now
+                    threading.Thread(target=self._voice_full_duplex_listener, daemon=True).start()
+            time.sleep(0.05)
+    finally:
+        self._guard_waiting = False
+
+
+def _drop_take(self, why: str) -> bool:
+    """Throw the open take away; the recorder comes back by itself when the microphone is free."""
+    with self._voice_lock:
+        rec = self._voice_recorder
+        if not self._voice_recording or rec is None:
+            return False
+        self._voice_recording = False
+    log.info("open take dropped: %s", why)
+    self._guard_empty = False
+    try:
+        rec.cancel()
+    finally:
+        if self._voice_mode and self._voice_continuous:
+            self._voice_restart_recording_async()
+    return True
+
+
+def _clear_take(self) -> bool:
+    """Before the talk-over listener opens: end the recorder's turn on the microphone. A take in which nobody
+    spoke is dropped, a sentence is heard to its end. False: the turn was over first."""
+    from speech.voice.mode import is_audio_output_active
+    began = time.monotonic()
+    while getattr(self, "_guard_opening", 0) and time.monotonic() - began < 10:
+        time.sleep(0.02)                                  # cancelling a recorder that is still opening leaves it open
+    began, closing, user = time.monotonic(), False, False
+    while self._voice_recording:
+        if not (self._voice_mode and self._voice_continuous):
+            return False
+        rec = self._voice_recorder
+        if not getattr(rec, "_has_spoken", False):
+            sound = getattr(rec, "_peak_rms", 0) >= getattr(rec, "_silence_threshold", 200)
+            if not sound or is_audio_output_active() or time.monotonic() - began > _VERDICT_S:
+                _drop_take(self, "a turn started")
+                break
+        elif not closing:
+            playing = is_audio_output_active()
+            # speech first heard while the reply plays is the reply, unless this is the isolated microphone
+            user = user or not playing or getattr(getattr(rec, "_stream", None), "on_death", None) is not None
+            if not user:
+                _drop_take(self, "it heard the spoken reply")
+                break
+            if playing:                                   # what was said so far counts, the reply does not
+                closing = True
+                threading.Thread(target=self._voice_stop_and_transcribe, kwargs={"hands_free": True},
+                                 daemon=True).start()
+            elif not self._agent_running and not _speaking(self):
+                return False
+        time.sleep(0.03)
+    return True
+
+
+def _wrap_open(stock):
+    @functools.wraps(stock)
+    def _voice_start_recording(self, *a, **k):
+        try:
+            auto = sys._getframe(1).f_code.co_name == _AUTO and _get("one_listener", True) \
+                and not (self._voice_realtime_config_enabled() and not self._voice_rt_failed)
+            go = _wait_free(self) if auto else None       # Ctrl+B and the wake word never wait
+        except Exception as exc:
+            log.warning("recorder not held back: %s", exc)
+            go = None
+        if go is False:
+            return None
+        if go is None:
+            _opening(self, 1)
+        try:
+            return stock(self, *a, **k)
+        finally:
+            _opening(self, -1)
+    setattr(_voice_start_recording, _MARK, stock)
+    return _voice_start_recording
+
+
+def _wrap_close(stock):
+    @functools.wraps(stock)
+    def _voice_stop_and_transcribe(self, *a, **k):
+        try:
+            if _get("one_listener", True) and self._voice_barge_capture.is_set() \
+                    and _drop_take(self, "the talk-over has this sentence"):
+                return None
+        except Exception as exc:
+            log.warning("take not checked against the talk-over: %s", exc)
+        return stock(self, *a, **k)
+    setattr(_voice_stop_and_transcribe, _MARK, stock)
+    return _voice_stop_and_transcribe
+
+
+def _wrap_duplex(stock):
+    @functools.wraps(stock)
+    def _voice_full_duplex_listener(self, *a, **k):
+        try:
+            if _get("one_listener", True) and not self._voice_realtime_session_alive():
+                if not _clear_take(self):
+                    return None
+                _here.cli = self
+        except Exception as exc:
+            log.warning("recorder not checked before talk-over: %s", exc)
+        try:
+            return stock(self, *a, **k)
+        finally:
+            _here.cli = None
+    setattr(_voice_full_duplex_listener, _MARK, stock)
+    return _voice_full_duplex_listener
 
 
 # ── load ──
@@ -427,9 +652,26 @@ def install_wait(mode, cli_mixin) -> None:
     cli_mixin._voice_start_recording, cli_mixin._voice_stop_and_transcribe = start, stop
 
 
+def install_one(cli_mixin, tui_mixin) -> None:
+    if hasattr(cli_mixin._voice_full_duplex_listener, _MARK):
+        return
+    _needs("recorder restart after a turn", inspect.getsource(tui_mixin._tui_after_turn), f"def {_AUTO}()",
+           "self._voice_start_recording()", "self._voice_barge_capture.is_set()")
+    _needs("recorder restart", inspect.getsource(cli_mixin._voice_restart_recording_async), f"def {_AUTO}()",
+           "self._voice_start_recording()")
+    _needs("talk-over", inspect.getsource(cli_mixin._voice_full_duplex_listener), "self._voice_fd_active", "fd_active.set()",
+           "fd_active.clear()", "full_duplex_listen(", "self._voice_barge_capture.set()", "_voice_tts_done")
+    _needs("voice stop", inspect.getsource(cli_mixin._voice_stop_and_transcribe), "if not self._voice_recording:",
+           "self._voice_processing = True", "self._pending_input.put(", "hands_free")
+    new = {"_voice_start_recording": _wrap_open, "_voice_stop_and_transcribe": _wrap_close,
+           "_voice_full_duplex_listener": _wrap_duplex}
+    new = {name: wrap(getattr(cli_mixin, name)) for name, wrap in new.items()}
+    for name, fn in new.items():
+        setattr(cli_mixin, name, fn)
+
+
 def register(ctx) -> None:
     global _get
-    import sys
     if sys.platform != "darwin":
         return
 
@@ -442,10 +684,12 @@ def register(ctx) -> None:
             return value.strip().lower() in ("1", "true", "yes", "on")
         return value
     _get = get
+    from hermes_cli.cli_tui_runtime_mixin import CLITuiRuntimeMixin
     from hermes_cli.cli_voice_mixin import CLIVoiceMixin
     from speech.voice import mode
     for name, install in (("echo_guard", lambda: install_echo(mode)),
-                          ("long_wait", lambda: install_wait(mode, CLIVoiceMixin))):
+                          ("long_wait", lambda: install_wait(mode, CLIVoiceMixin)),
+                          ("one_listener", lambda: install_one(CLIVoiceMixin, CLITuiRuntimeMixin))):
         try:
             install()
         except Exception as exc:

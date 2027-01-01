@@ -2,10 +2,13 @@
 Needs numpy. With Hermes' own Python and HERMES_SRC set, the plugins are also loaded into the real voice code."""
 import importlib.util
 import os
+import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
+import wave
 from pathlib import Path
 
 try:
@@ -76,6 +79,87 @@ class Echo(unittest.TestCase):
             look = ec.EchoCheck()
             look.push(sound[:3 * ec.RATE])
             self.assertEqual(look.likeness(self.clip, 0) > ec.SURELY, same)
+
+
+def spoken(text):
+    """Real speech, made by the Mac into a file: nothing is heard."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = folder + "/x.wav"
+        subprocess.run(["/usr/bin/say", "-o", path, "--data-format=LEI16@48000", text], check=True)
+        with wave.open(path) as w:
+            return np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float)
+
+
+class Stream:
+    """A made-up microphone at 48 kHz. Its position is also the clock of the plugin."""
+    def __init__(self, sound):
+        self.x, self.i = np.clip(sound, -32768, 32767).astype(np.int16).reshape(-1, 1), 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        pass
+
+    def read(self, n):
+        self.i += n
+        return self.x[self.i - n:self.i], False
+
+
+class Road(unittest.TestCase):
+    """road_mode: made-up road noise does not cut a reply, speech does. Not a real car."""
+    RATE = 48000
+
+    def level(self, x, loud):
+        return x * loud / np.percentile(np.sqrt(np.mean(x[:len(x) // 1440 * 1440].reshape(-1, 1440) ** 2, 1)), 90)
+
+    def noise(self, kind, seconds, seed):
+        rng, n = np.random.default_rng(seed), seconds * self.RATE
+        f = np.maximum(np.fft.rfftfreq(n, 1 / self.RATE), 1)
+        band = lambda lo, hi: np.fft.irfft(np.fft.rfft(rng.standard_normal(n)) / np.sqrt(1 + (lo / f) ** 4) / np.sqrt(1 + (f / hi) ** 4), n)
+        t = np.arange(n) / self.RATE
+        if kind == "tyres":
+            return band(300, 1800)
+        if kind == "wind":
+            return band(25, 300) * np.exp(0.6 * np.interp(t, np.arange(0, seconds + 1, 0.3), rng.standard_normal(len(np.arange(0, seconds + 1, 0.3)))))
+        if kind == "water":                               # a splash every second or so
+            return band(300, 6000) * np.exp(-3 * (t * 0.9 % 1)) + 0.02 * band(100, 3000)
+        turn = 2 * np.pi * np.cumsum(110 * (1 + 0.01 * np.sin(2 * np.pi * 0.7 * t))) / self.RATE      # engine
+        whirr = sum(np.sin(k * turn + k) * k ** -0.8 for k in range(1, 21))
+        return whirr + 0.6 * whirr.std() * band(60, 900) / band(60, 900).std()
+
+    def cut(self, sound, road):
+        """Seconds into *sound* at which the reply would be cut, or None."""
+        stream, hits = Stream(sound), []
+        mode = types.SimpleNamespace(PLAYBACK_MIN_TRIGGER=1500.0, _import_audio=lambda: (None, np),
+                                     _rms=lambda _np, d: float(np.sqrt(np.mean(d.astype(float) ** 2))),
+                                     _capture_until_quiet=lambda *_a, **_k: "taken")
+        real, get = guard.time, guard._get
+        guard.time = types.SimpleNamespace(monotonic=lambda: 1000 + stream.i / self.RATE)
+        guard._get = lambda key, default: road if key == "road_mode" else default
+        guard._clips.clear(), guard._room.clear()
+        try:
+            guard._listen_isolated(mode, stream, self.RATE, lambda: stream.i + 3000 > len(stream.x), lambda: False,
+                                   hits.append, 300, 500, 1200, 1250, 30000)
+        finally:
+            guard.time, guard._get = real, get
+        return stream.i / self.RATE if hits else None
+
+    def test_noise_does_not_cut_speech_does(self):
+        words = spoken("Hold on, I want to say something about that first.")
+        for seed, kind in enumerate(("water", "tyres", "wind", "engine")):
+            with self.subTest(kind):
+                noise = self.level(self.noise(kind, 20, seed), 3000)
+                self.assertIsNone(self.cut(noise, road=True))
+                self.assertIsNotNone(self.cut(noise, road=False))     # the same noise does cut without it
+                talk = self.level(self.noise(kind, 8, seed + 9), 600)
+                talk[4 * self.RATE:][:len(words)] += self.level(words, 3000)[:4 * self.RATE]
+                at = self.cut(talk, road=True)
+                self.assertTrue(at and 4 < at < 7, at)
+
+    def test_it_is_off_by_default(self):
+        text = (MOD / "voice-echo-guard" / "plugin.yaml").read_text().split("road_mode:")[1]
+        self.assertIn("default: false", text.split("label:")[0])
 
 
 class Endpoint(unittest.TestCase):
@@ -166,7 +250,8 @@ class RealHermes(unittest.TestCase):
         self.assertTrue(hasattr(mode.full_duplex_listen, guard._MARK))
         self.assertTrue(hasattr(mode.AudioRecorder._on_audio_block, guard._MARK))
         self.assertTrue(hasattr(CLIVoiceMixin, "_voice_arm_guard"))
+        self.assertTrue(hasattr(CLIVoiceMixin._voice_full_duplex_listener, guard._MARK))
 
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(warnings="ignore")

@@ -6,8 +6,8 @@ A green on black, voice first setup for [Hermes Agent](https://github.com/NousRe
 
 | | Status | Start here |
 |---|---|---|
-| **Mac** | v3.6.9.4 | **[Mac guide](mac/README.md)** |
-| **Windows** | v3.6.9.4 beta, never run on a real Windows PC | **[Windows guide](windows/README.md)**, or [test it with your own AI](windows/FIX-WITH-AI.md) |
+| **Mac** | v3.6.9.5 | **[Mac guide](mac/README.md)** |
+| **Windows** | v3.6.9.5 beta, never run on a real Windows PC | **[Windows guide](windows/README.md)**, or [test it with your own AI](windows/FIX-WITH-AI.md) |
 
 Hermes Agent must be installed first. These commands only show what would change:
 
@@ -39,13 +39,17 @@ Then run `./install.sh` or `.\install.ps1` to pick from a menu.
 - **terminal-look**: a green on black terminal, 111 x 39, that continues your last Hermes chat
 - **full-screen**: optional, the terminal opens in full screen
 - **voice-auto-on**: Hermes starts with voice mode on
-- **echo-cancel**: Mac only, talk over spoken replies without them cutting themselves off, even on loud speakers, and it stops listening when you stop talking, even in rain
+- **echo-cancel**: Mac only, talk over spoken replies without them cutting themselves off, even on loud speakers, and it stops listening when you stop talking, even in rain, and one sentence does not come in twice
 - **tasks-open**: the desktop app opens its running tasks list by itself
 - **chrome-bar-close**: closes Chrome's "automated test software" bar
 - **chrome-auto-allow**: see the warning above
 - **waveform-fix**: optional, patches the Hermes desktop app
 - **auto-resume**: optional, Mac only, continues jobs a usage limit stopped, and spends your own usage
 - **passwords-coded**: optional, Mac only, see warning 2
+- **mac-alarm**: optional, Mac only, the Mac rings and calls you out loud until you press Space, then your old volume comes back
+- **eleven-voice**: optional, Mac only, an ElevenLabs voice with a louder setting, uses your own key and credits
+- **auto-handoff**: optional, Mac only, **experimental**, carries on in a fresh chat with a written handoff
+- **subagent-names**: optional, Mac only, helper sessions get short names with model and effort
 
 Files are backed up before they are changed, and the uninstaller puts your old settings back. Changes: [CHANGELOG](CHANGELOG.md).
 

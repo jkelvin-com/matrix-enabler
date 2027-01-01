@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.6.9.5 (2027-01-02)
+
+- New optional Mac module mac-alarm: the Mac rings a low bell and calls you out loud until you press Space. Three levels: wake, attention and warning. Full volume only while it sounds, then your old volume and mute come back. It does not ring in a call. `event` sets a wake alarm 2 hours before something and a second one 1 hour before.
+- echo-cancel (Mac): one sentence no longer comes in twice, and a spoken reply no longer comes back as your message. `wait_minutes 0` keeps listening until you end it. New road mode for the car, off by default and not tested on the road.
+- New optional Mac module eleven-voice: an ElevenLabs voice for spoken replies with a louder setting. Long Chinese replies are made sentence by sentence, so they no longer time out. Uses your own key and credits.
+- New optional Mac module auto-handoff, experimental: `/handoff-now` writes a handoff and carries on in a fresh chat. Doing that by itself at 45 percent of the context is off by default.
+- New optional Mac module subagent-names: helper sessions get short names with model and effort.
+- `./install.sh --all` installs the same modules as before. The README now says what was used for real, what was only tested offline, and what was not tested.
+- Uninstalling everything now goes in reverse order, so `config.yaml` comes back byte for byte with several modules too.
+- Windows: no change except the version number and the list of Mac only modules.
+
 ## v3.6.9.4 (2027-01-01)
 
 - echo-cancel (Mac) is here, and in the default set. In terminal voice you can talk over a spoken reply without the reply cutting itself off, recording stops when you stop talking even in rain or a noisy room, listening stays open for 9 minutes, and it follows the microphone you pick in macOS. Needs macOS 14 and the Command Line Tools. Not available on Windows.

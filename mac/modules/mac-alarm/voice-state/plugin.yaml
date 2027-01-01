@@ -1,0 +1,8 @@
+name: voice-state
+label: Voice State
+kind: standalone
+version: "1.0.0"
+manifest_version: 2
+requires_hermes: ">=0.23.6"
+description: "Terminal voice only: writes to ~/.hermes/state/voice/<pid>.json whether you or Hermes is speaking, so an alarm (scripts/mac_alarm.py) does not cut into a talk. Changes nothing in Hermes."
+author: Matrix Enabler (unofficial)

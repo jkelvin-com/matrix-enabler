@@ -14,9 +14,30 @@ if args[:1] == ["plugins"]:
     if args[1] == "enable":
         if not os.path.exists(os.path.join(home, "plugins", name, "plugin.yaml")):
             sys.exit("no such plugin")
-        text += line
+        text += ("" if not text or text.endswith("\n") else "\n") + line
     else:
         text = text.replace(line, "")
+    with open(conf, "w") as f:
+        f.write(text)
+    sys.exit()
+if args[:1] == ["config"]:
+    # Like the real one, as far as the modules need it: get, set --force and unset, kept as comment lines.
+    if os.environ.get("FAKE_HERMES_FAIL"):
+        sys.exit("no config")
+    conf = os.path.join(home, "config.yaml")
+    text = open(conf).read() if os.path.exists(conf) else ""
+    what, rest = args[1], [a for a in args[2:] if a != "--force"]
+    lines = text.splitlines(True)
+    mine = [l for l in lines if l.startswith(("# set: %s=" % rest[0], "# set: %s." % rest[0]))]
+    if what == "get":
+        if not mine: sys.exit(1)
+        print(mine[0].split("=", 1)[1].strip()); sys.exit()
+    if what == "set":
+        if rest[0].startswith("tts.providers.") and "--force" not in args: sys.exit("not a recognized config key")
+        new = "# set: %s=%s\n" % tuple(rest)
+        text = text.replace(mine[0], new) if mine else text + ("" if not text or text.endswith("\n") else "\n") + new
+    else:
+        text = "".join(l for l in lines if l not in mine)
     with open(conf, "w") as f:
         f.write(text)
     sys.exit()

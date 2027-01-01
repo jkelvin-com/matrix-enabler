@@ -1,0 +1,8 @@
+name: subagent-names
+label: Subagent Names
+kind: standalone
+version: "1.0.0"
+manifest_version: 2
+requires_hermes: ">=0.23.6"
+description: "Helper sessions get a short name of at most 9 words that ends in model and effort, for example fix-login-page-opus56med."
+author: Matrix Enabler (unofficial)

@@ -1,6 +1,6 @@
 # Matrix Enabler for Mac
 
-v3.6.9.4. On Windows? Use the [Windows version](../windows/README.md) (beta).
+v3.6.9.5. On Windows? Use the [Windows version](../windows/README.md) (beta).
 
 A green on black, voice first setup for [Hermes Agent](https://github.com/NousResearch/hermes-agent) on macOS. Take all of it or only the parts you like.
 
@@ -15,7 +15,7 @@ git clone https://github.com/jkelvin-com/matrix-enabler.git
 cd matrix-enabler/mac
 ./install.sh --dry-run --all   # see what would change
 ./install.sh                   # pick from a menu
-./install.sh --all             # everything except full-screen, waveform-fix, auto-resume and passwords-coded
+./install.sh --all             # modules 1, 3, 4, 5, 7 and 8; the others only when you ask for them
 ```
 
 Or name modules: `./install.sh --terminal-look --voice-auto-on`
@@ -52,6 +52,10 @@ This module is off unless you ask for it by name, and the menu asks you again. A
 | 8 | `chrome-auto-allow` | Clicks Allow on Chrome's "Allow remote debugging?" box. **Read the warning above.** | about 0.1%, with 7 included |
 | 9 | `auto-resume` | Optional, off by default. When your Claude usage window renews, background jobs that the limit stopped continue by themselves. **It spends your own usage.** | about 0.01% (0.05 seconds every 9 minutes) |
 | 10 | `passwords-coded` | Optional, off by default. Types the iCloud Passwords code into the extension's pop-up in Chrome. **Read the warning above.** | about 0.04% while idle |
+| 11 | `auto-handoff` | Optional, **experimental**. `/handoff-now` writes a handoff and carries on in a fresh chat. It can also move by itself at 45 percent of the context, but that is off until you switch it on. | very small, not measured |
+| 12 | `mac-alarm` | Optional, off by default. The Mac rings a low bell and calls you out loud until you press Space. | none until an alarm rings |
+| 13 | `eleven-voice` | Optional, off by default. An ElevenLabs voice for spoken replies, with a louder setting, and long Chinese replies without the long wait. **It uses your own key and credits.** | only while a clip is made |
+| 14 | `subagent-names` | Optional, off by default. Helper sessions get short names that end in model and effort, such as `fix-login-page-opus56med`. | none |
 
 ## Good to know
 
@@ -63,8 +67,10 @@ This module is off unless you ask for it by name, and the menu asks you again. A
   - Permission: Microphone, for the terminal app you run Hermes in. Hermes voice already asks for it.
   - The microphone goes through Apple's voice processing, which takes the Mac's own sound out. For Voice Isolation, click the microphone in the menu bar while you talk and choose Mic Mode. If Apple's processing is not available, a second echo filter takes over.
   - Recording ends after 1.8 seconds without speech. If you changed `voice.silence_duration` in Hermes, yours is used. This needs the speech detector that comes with Hermes' own on-device speech recognition. Without it, Hermes' normal silence check stays.
-  - Listening stays open for 9 minutes when nobody talks, and it follows the microphone you pick in macOS, even in the middle of a sentence.
-  - Settings, for example: `hermes config set plugins.entries.voice-endpoint.settings.voice_isolation false`. Others: `stop_seconds`, `adaptive_stop` and `follow_input` there, and `echo_guard`, `long_wait` and `wait_minutes` under `voice-echo-guard`.
+  - Listening stays open for 9 minutes when nobody talks, and it follows the microphone you pick in macOS, even in the middle of a sentence. To keep it open until you end it yourself: `hermes config set plugins.entries.voice-echo-guard.settings.wait_minutes 0`. The microphone is then on all that time.
+  - One sentence no longer comes in twice: the normal recorder and the talk-over listener take turns on the microphone. If that ever gets in the way: `hermes config set plugins.entries.voice-echo-guard.settings.one_listener false`.
+  - **Road mode, off by default and not tested on the road.** In a car, water, tyres and wind can cut a reply. With road mode only something that sounds like a voice does. One short word is then often missed, so say a few. Passengers and songs may still count as a voice. `hermes config set plugins.entries.voice-echo-guard.settings.road_mode true`
+  - Settings, for example: `hermes config set plugins.entries.voice-endpoint.settings.voice_isolation false`. Others: `stop_seconds`, `adaptive_stop` and `follow_input` there, and `echo_guard` and `long_wait` under `voice-echo-guard`.
   - Tested by talking over replies on a Mac's own speakers at full volume. Other speakers, other languages and other Hermes versions are less tested. If a Hermes update changes the voice code, the plugins step aside, and Hermes' log says so.
   - To end voice by saying a word, no module is needed: Hermes ends it when you say just "stop". Change the words in `voice.stop_phrases`.
 - **waveform-fix:** this changes the Hermes app source, and a Hermes update may drop it. After installing, run `hermes desktop --build-only`. Details: [issue 181173](https://github.com/NousResearch/hermes-agent/issues/181173).
@@ -89,6 +95,52 @@ This module is off unless you ask for it by name, and the menu asks you again. A
   - The code is never saved, logged or copied. The log is `~/.matrix-enabler/passwords-coded/helper.log`.
   - English only, Google Chrome only. It filled real codes on one Mac, in about 2 seconds. There it was started in another way, so giving the permissions to this build is untested. If Apple or Chrome changes the windows, it does nothing.
 
+- **auto-handoff (experimental):**
+  - A very full chat gets slow and is then shortened by Hermes. This moves to a fresh chat first: the model writes a handoff file in `~/.hermes/handoffs`, your last exchanges are added word for word, and a new chat reads it and carries on. Voice and microphone stay as they were. That takes two extra turns of your usage.
+  - By hand: `/handoff-now`, `/handoff-now status`, `/handoff-now cancel`. By itself at 45 percent, off by default: `hermes config set plugins.entries.auto-handoff.settings.auto true`. The mark is `percent` there; keep it under `compression.threshold`.
+  - It waits while you talk or type, while a reply is spoken, and while helpers run. If the file is not written, you stay in the old chat. The old chat is never deleted.
+  - For the terminal (`hermes`), not for the desktop app.
+- **mac-alarm:**
+  - Start hermes again after installing, then just ask: "wake me at 7:30". Or in any Terminal:
+
+    ```bash
+    alarm() { /usr/bin/python3 ~/.hermes/scripts/mac_alarm.py "$@"; }
+    alarm set 07:30                                                            # "Wake up, wake up. It's 7:30 AM."
+    alarm set 15:00 --level attention --label "Your event is one hour away"
+    alarm now --level warning --label "Website is down" --volume 30            # rings at once, good for a first try
+    alarm event 2027-05-01T08:00 --label "Your event"                          # wake 2 hours before, attention 1 hour before
+    alarm list; alarm cancel <id>; alarm stop
+    ```
+  - It reads the volume and mute first, goes to full volume (or your `--volume`) only while a clip plays, and puts them back. It always plays from the built-in speakers and never changes the chosen output.
+  - Space or the button stops it. macOS may ask to let it control System Events: say yes, or click the window once before you press Space. Without an answer it stops after 15 minutes.
+  - It does not ring while another app uses the microphone, such as a call. It waits until the call is over, 3 hours at most. While you talk with Hermes it waits up to 10 minutes.
+  - The Mac has to be on, awake and logged in. When it slept, the alarm still rings up to 30 minutes late. **Do not make it your only alarm for something important.**
+  - Everybody nearby hears the words, so keep private things out of `--label`.
+  - Settings, all optional, in `~/.hermes/mac-alarm/settings.json`:
+    - `"notify": "telegram"` also sends a message when it rings, through the messaging you set up in Hermes. Or install with `MATRIX_ENABLER_NOTIFY=telegram ./install.sh --mac-alarm`.
+    - `"voice": ["/usr/bin/python3", "~/.hermes/scripts/eleven_voice.py"]` speaks with module 13 and not with the Mac's voice.
+    - `"awake"`: a command of your own that knows whether you are up, explained at the top of the script. Without it the second alarm of an event always rings.
+    - `"not_a_call"`: a list of bundle ids of apps that use the microphone without being a call.
+  - For another sound, put your own `tone.wav` in that folder.
+- **eleven-voice:**
+  - It is added next to your present voice. Put `MATRIX_ELEVEN_KEY=<your ElevenLabs key>` in `~/.hermes/.env`, then `hermes config set tts.provider matrix-eleven`.
+  - Settings are in `~/.hermes/eleven-voice/settings.json`, and the next reply uses them: `voice` (an ElevenLabs voice id), `louder_db` (0 is normal, 12 is 4 times, 24 is the most) and `max_pace` (slows English clips that are faster than this many characters a second; 15 is calm, 0 is off). Louder and pace need `ffmpeg` (`brew install ffmpeg`).
+  - Chinese replies over 90 characters are made in whole sentences, three pieces at a time, because one long request can take too long.
+  - When ElevenLabs does not answer, the Mac's own voice speaks. That needs `ffmpeg` too.
+- **subagent-names:** start the goal of a helper with a name, for example `fix-login-page: ...`, and that name is used. Otherwise the first words are.
+
+## What was tested
+
+Everything on one Apple silicon Mac with macOS 27.3. "Used for real" was done with the private version these modules were adapted from. "Offline" means with made-up sound and stand-ins, without a microphone or a speaker.
+
+| | Used for real | Only offline | Not tested |
+|---|---|---|---|
+| `mac-alarm` | the bell, the voice, full volume and back, Space, stop, waiting while you talk with Hermes | `event`, not ringing in a call, recovery after a crash | messages when it rings, Macs without built-in speakers |
+| `echo-cancel` | talking over replies at full volume | no double turns, no limit on waiting | road mode in a real car |
+| `eleven-voice` | the louder setting and the split Chinese replies, in the private script this comes from | this script, against a stand-in | this script with the real ElevenLabs |
+| `auto-handoff` | | the whole change, in a separate Hermes with a stand-in model | a real conversation |
+| `subagent-names` | | the names | |
+
 ## Report a bug
 
 `./report.sh` makes one plain text report with private things taken out and shows it to you. It sends nothing. You choose: open an email draft to [bug-matrix@jkelvin.com](mailto:bug-matrix@jkelvin.com), copy it, or open a [GitHub issue](https://github.com/jkelvin-com/matrix-enabler/issues) draft (issues are public). A long report is put on the clipboard for you to paste. You press send.
@@ -106,7 +158,7 @@ Your old settings come back. Every file is copied to `~/.matrix-enabler/backups`
 
 ## Tests
 
-`./tests/run.sh` works in a throwaway home folder and never touches your setup. The sound tests need numpy: `HERMES_PYTHON=<a Python with numpy> ./tests/run.sh`.
+`./tests/run.sh` works in a throwaway home folder and never touches your setup. They make no sound. The sound tests need numpy: `HERMES_PYTHON=<a Python with numpy> ./tests/run.sh`. With `HERMES_SRC=<your hermes-agent folder>` and the Python of Hermes, the plugins are also tested against the real Hermes code.
 
 ## License
 

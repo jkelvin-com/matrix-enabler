@@ -1,8 +1,8 @@
 # shellcheck shell=bash disable=SC2034
 # Shared helpers for install.sh and uninstall.sh. Works with the bash 3.2 that macOS ships.
 
-VERSION="3.6.9.4"
-ALL_MODULES="terminal-look full-screen voice-auto-on echo-cancel tasks-open waveform-fix chrome-bar-close chrome-auto-allow auto-resume passwords-coded"
+VERSION="3.6.9.5"
+ALL_MODULES="terminal-look full-screen voice-auto-on echo-cancel tasks-open waveform-fix chrome-bar-close chrome-auto-allow auto-resume passwords-coded auto-handoff mac-alarm eleven-voice subagent-names"
 DEFAULT_MODULES="terminal-look voice-auto-on echo-cancel tasks-open chrome-bar-close chrome-auto-allow"
 
 ME_HOME="${MATRIX_ENABLER_HOME:-$HOME/.matrix-enabler}"
@@ -31,6 +31,10 @@ describe() {
     chrome-auto-allow) echo "clicks Allow on Chrome's remote debugging box (read the warning)" ;;
     auto-resume)   echo "optional, continues jobs a usage limit stopped (spends your usage)" ;;
     passwords-coded) echo "optional, types the iCloud Passwords code in Chrome (read the warning)" ;;
+    auto-handoff)  echo "optional, experimental: a fresh chat with a written handoff before the context is full" ;;
+    mac-alarm)     echo "optional, the Mac rings and calls you until you press Space" ;;
+    eleven-voice)  echo "optional, an ElevenLabs voice with a louder setting and quick long Chinese replies" ;;
+    subagent-names) echo "optional, helper sessions get short names with model and effort" ;;
   esac
 }
 
@@ -156,6 +160,76 @@ build_swift() {
   mv -f "$tmp/out" "$bin"
   source_sum "$@" > "$bin.sum"
   rm -rf "$tmp"
+}
+
+# For the modules that are Hermes plugins. Each plugin is a folder in the module's folder.
+# config.yaml goes back byte for byte when nobody changed it since, else only our part is taken out.
+PLUGINS="$HERMES_DIR/plugins"
+CONFIG="$HERMES_DIR/config.yaml"
+need_hermes() {
+  if command -v hermes >/dev/null 2>&1; then return 0; fi
+  warn "$MODULE: the hermes command is not on your PATH."
+  return 1
+}
+files_of() { (cd "$MOD_DIR/$1" && find . -maxdepth 1 -type f); }
+plugins_current() {
+  local n f
+  installed "$MODULE" && [ -e "$MOD_STATE/done" ] || return 1
+  for n in "$@"; do
+    for f in $(files_of "$n"); do cmp -s "$MOD_DIR/$n/$f" "$PLUGINS/$n/$f" || return 1; done
+  done
+}
+# Fails when a plugin of that name is there and not ours.
+plugins_free() {
+  local n
+  if installed "$MODULE"; then return 0; fi
+  for n in "$@"; do
+    if [ -e "$PLUGINS/$n" ]; then
+      warn "$MODULE: $PLUGINS/$n already exists and is not ours, so this was skipped."; return 1
+    fi
+  done
+}
+config_keep() {
+  if installed "$MODULE"; then return 0; fi
+  mkdir -p "$MOD_STATE"
+  if [ -f "$CONFIG" ]; then cp -p "$CONFIG" "$MOD_STATE/config.before"; backup "$CONFIG"; fi
+}
+config_done() {
+  if [ -f "$CONFIG" ]; then cp -p "$CONFIG" "$MOD_STATE/config.after"; fi
+  : > "$MOD_STATE/done"
+}
+config_untouched() { [ -f "$MOD_STATE/config.after" ] && cmp -s "$CONFIG" "$MOD_STATE/config.after"; }
+config_back() {
+  if [ -f "$MOD_STATE/config.before" ]; then cat "$MOD_STATE/config.before" > "$CONFIG"; else rm -f "$CONFIG"; fi
+}
+plugins_copy() {
+  local n f
+  make_dir "$PLUGINS"
+  for n in "$@"; do
+    mkdir -p "$PLUGINS/$n"
+    for f in $(files_of "$n"); do cp "$MOD_DIR/$n/$f" "$PLUGINS/$n/$f"; done
+  done
+}
+plugins_remove() {
+  local n same=0
+  if config_untouched; then same=1; fi
+  for n in "$@"; do
+    if [ "$same" -eq 0 ] && grep -q "$n" "$CONFIG" 2>/dev/null; then
+      hermes plugins remove "$n" </dev/null >/dev/null 2>&1 || warn "$MODULE: run this yourself: hermes plugins disable $n"
+    fi
+    rm -rf "${PLUGINS:?}/$n"
+  done
+  if [ "$same" -eq 1 ]; then config_back; fi
+}
+plugins_enable() {
+  local n out
+  if [ -e "$MOD_STATE/done" ]; then return 0; fi
+  for n in "$@"; do
+    if ! out="$(hermes plugins enable "$n" --no-allow-tool-override </dev/null 2>&1)"; then
+      warn "$MODULE: Hermes did not switch on $n: $out"; return 1
+    fi
+  done
+  config_done
 }
 
 xml_escape() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }

@@ -343,6 +343,30 @@ class EchoGuard:
 
 SAME, SURELY = 0.34, 0.36  # likeness above these: the clip and not a person; certainly the clip
 LOOKS = 3                  # loud blocks in a row that must agree on a person
+VOICED = 0.5               # road mode: a frame this periodic has a pitch
+
+
+def voiced(x: np.ndarray, bar: float = 0.0) -> bool:
+    """Road mode: does *x* (about 0.6 s at 16 kHz) hold a voice? Water, tyres and wind have no pitch; an engine,
+    horn or siren has one, but neither its tone colour nor its pitch moves the way speech does. Frames well under *bar* do not count:
+    that is the spoken reply leaking between two splashes."""
+    size, n = 2048, 640                                   # 40 ms frames, every 20 ms
+    win, f = np.hanning(n), np.fft.rfftfreq(size, 1 / RATE)
+    frames = np.lib.stride_tricks.sliding_window_view(x, n)[::n // 2]
+    P = np.abs(np.fft.rfft(frames * win, size)) ** 2
+    r = np.fft.irfft(P * ((f > 200) & (f < 3500)), size)[:, :230]       # above the rumble
+    r /= (r[:, :1] + 1e-9) * np.fft.irfft(np.abs(np.fft.rfft(win, size)) ** 2, size)[:230] * (1 / (win @ win))
+    lag = 40 + r[:, 40:229].argmax(1)                     # 400 to 70 Hz
+    peak = r[np.arange(len(r)), lag] * (np.sqrt(np.mean(frames ** 2, axis=1)) >= 0.7 * bar)
+    step = np.abs(np.log(lag[1:] / lag[:-1]))
+    pair = (np.minimum(peak[1:], peak[:-1]) > VOICED) & (step < 0.12)   # the pitch carries on
+    on = np.append(pair, False) | np.append(False, pair)
+    if on.sum() < 6 or np.median((r[:, 10:36].max(1) - peak)[on]) > -0.1:      # too little, or higher than a voice
+        return False
+    edges = (200, 400, 700, 1100, 1700, 2500, 3500)
+    tone = 10 * np.log10(np.array([P[:, (f >= a) & (f < b)].sum(1) for a, b in zip(edges, edges[1:])]) + 1e-3)
+    moves = np.sqrt(np.mean(np.var((tone - tone.mean(0))[:, on], axis=1)))     # dB, loudness taken out
+    return bool(moves > 2.0 and step[pair].mean() > 0.004)
 
 
 class EchoCheck:

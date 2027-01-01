@@ -1,7 +1,7 @@
 name: voice-echo-guard
 label: Voice Echo Guard
 kind: standalone
-version: "1.0.0"
+version: "1.1.0"
 manifest_version: 2
 requires_hermes: ">=0.23.6"
 description: "Terminal voice only: talk over spoken replies on speakers without the voice cutting itself off, and keep hands-free listening open longer when nobody talks."
@@ -11,6 +11,14 @@ config_schema:
     type: bool
     default: true
     label: Remove the spoken reply from the microphone before deciding that you are talking
+  one_listener:
+    type: bool
+    default: true
+    label: Keep the recorder closed while a turn runs or is spoken, so nothing is heard twice
+  road_mode:
+    type: bool
+    default: false
+    label: In a car, let only a voice cut the spoken reply, not water, tyres or wind (not tested on the road)
   long_wait:
     type: bool
     default: true
@@ -18,4 +26,4 @@ config_schema:
   wait_minutes:
     type: float
     default: 9
-    label: Minutes of silence before hands-free listening closes
+    label: Minutes of silence before hands-free listening closes (0 for no limit)
