@@ -1,6 +1,6 @@
 # Matrix Enabler for Windows (beta)
 
-v3.6.9.1. On a Mac? Use the [Mac version](../mac/README.md).
+v3.6.9.2. On a Mac? Use the [Mac version](../mac/README.md).
 
 > **Beta. Untested on a real Windows PC.** It was written on a Mac and checked there with fake Windows folders. Expect rough edges, and please [help test it](FIX-WITH-AI.md).
 
@@ -16,7 +16,7 @@ cd matrix-enabler\windows
 Set-ExecutionPolicy -Scope Process Bypass   # this window only
 .\install.ps1 -All -DryRun                  # see what would change
 .\install.ps1                               # pick from a menu
-.\install.ps1 -All                          # everything except waveform-fix
+.\install.ps1 -All                          # everything except full-screen and waveform-fix
 .\install.ps1 terminal-look voice-auto-on   # only these
 ```
 
@@ -33,8 +33,8 @@ This module is on by default: `-All` and the menu's default choice include it. I
 
 | # | Module | What it does | Runs in the background |
 |---|---|---|---|
-| 1 | `terminal-look` | Adds the Windows Terminal profile "Hermes Cyberpunk" and makes it the default. Every new window starts `hermes`. | no |
-| 2 | `full-screen` | Windows Terminal opens in full screen (its own `launchMode` setting). F11 leaves it. | no |
+| 1 | `terminal-look` | Adds the Windows Terminal profile "Hermes Cyberpunk" and makes it the default. New windows open at 111 columns x 39 rows and run `hermes -c`, which continues your last chat. | no |
+| 2 | `full-screen` | Optional, off by default. Windows Terminal opens in full screen (its own `launchMode` setting). F11 leaves it. | no |
 | 3 | `voice-auto-on` | `hermes`, `hermes -c` and `hermes -r <chat>` start with voice mode on. Press Ctrl+B once, then talk. | no |
 | 4 | `echo-cancel` | **Coming soon.** Nothing is installed yet. | |
 | 5 | `tasks-open` | The desktop app opens its running tasks list by itself. | no |
@@ -44,7 +44,8 @@ This module is on by default: `-All` and the menu's default choice include it. I
 
 ## Good to know
 
-- **terminal-look:** close every Windows Terminal window and open it again. For a plain shell, pick another profile from the arrow next to the tabs. After an uninstall, Windows Terminal may keep an empty entry for the profile in its own list.
+- **terminal-look:** close every Windows Terminal window and open it again. For a plain shell, pick another profile from the arrow next to the tabs. With no earlier chat, `hermes -c` says so and a new chat starts. Windows Terminal has one size for all profiles: change it in Settings > Startup > Launch size. Installing this module again sets it back to 111 x 39. After an uninstall, Windows Terminal may keep an empty entry for the profile in its own list.
+- **full-screen:** it was on by default before v3.6.9.2. Installing this version over an older one removes it, unless you name `full-screen`.
 - **voice-auto-on:** needs voice already set up in Hermes. It adds a small function to your PowerShell profile that types `/voice on` into that window's own input. Skip it once with `hermes.exe`. It does not work in Command Prompt or Git Bash.
 - **waveform-fix:** changes the Hermes app source, so it needs git and a source install, not the Store version. After installing, run `hermes desktop --build-only`. Details: [issue 181173](https://github.com/NousResearch/hermes-agent/issues/181173).
 - **chrome modules:** the helper starts when you sign in and uses Windows UI Automation. It matches the exact texts of that one bar and that one box, in English and Chinese (Simplified and Traditional), in Google Chrome only. If a normal press on Allow is ignored, it makes a real click and puts the pointer back. The bar is how Chrome tells you a program is controlling it, and closing it does not stop that program. CPU use on Windows has not been measured. Some antivirus programs may dislike a hidden helper: do not switch yours off for this.

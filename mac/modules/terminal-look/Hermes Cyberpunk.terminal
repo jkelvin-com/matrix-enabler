@@ -1170,7 +1170,7 @@
 	AAAAAANb
 	</data>
 	<key>CommandString</key>
-	<string>hermes</string>
+	<string>hermes -c || hermes</string>
 	<key>CursorBlink</key>
 	<true/>
 	<key>CursorColor</key>
@@ -1512,11 +1512,11 @@
 	<key>UseBrightBold</key>
 	<true/>
 	<key>columnCount</key>
-	<integer>137</integer>
+	<integer>111</integer>
 	<key>name</key>
 	<string>Hermes Cyberpunk</string>
 	<key>rowCount</key>
-	<integer>40</integer>
+	<integer>39</integer>
 	<key>type</key>
 	<string>Window Settings</string>
 </dict>

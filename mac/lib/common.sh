@@ -1,9 +1,9 @@
 # shellcheck shell=bash disable=SC2034
 # Shared helpers for install.sh and uninstall.sh. Works with the bash 3.2 that macOS ships.
 
-VERSION="3.6.9.1"
+VERSION="3.6.9.2"
 ALL_MODULES="terminal-look full-screen voice-auto-on echo-cancel tasks-open waveform-fix chrome-bar-close chrome-auto-allow auto-resume"
-DEFAULT_MODULES="terminal-look full-screen voice-auto-on tasks-open chrome-bar-close chrome-auto-allow"
+DEFAULT_MODULES="terminal-look voice-auto-on tasks-open chrome-bar-close chrome-auto-allow"
 
 ME_HOME="${MATRIX_ENABLER_HOME:-$HOME/.matrix-enabler}"
 HERMES_DIR="${HERMES_HOME:-$HOME/.hermes}"
@@ -22,7 +22,7 @@ is_module() { case " $ALL_MODULES " in *" $1 "*) return 0 ;; esac; return 1; }
 describe() {
   case "$1" in
     terminal-look) echo "green on black Terminal profile that starts Hermes" ;;
-    full-screen)   echo "Terminal opens in full screen" ;;
+    full-screen)   echo "optional, Terminal opens in full screen" ;;
     voice-auto-on) echo "hermes starts with voice mode on" ;;
     echo-cancel)   echo "coming soon, nothing to install yet" ;;
     tasks-open)    echo "running tasks list opens by itself in the desktop app" ;;

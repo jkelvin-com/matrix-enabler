@@ -6,8 +6,8 @@ A green on black, voice first setup for [Hermes Agent](https://github.com/NousRe
 
 | | Status | Start here |
 |---|---|---|
-| **Mac** | v3.6.9.1 | **[Mac guide](mac/README.md)** |
-| **Windows** | v3.6.9.1 beta, never run on a real Windows PC | **[Windows guide](windows/README.md)**, or [test it with your own AI](windows/FIX-WITH-AI.md) |
+| **Mac** | v3.6.9.2 | **[Mac guide](mac/README.md)** |
+| **Windows** | v3.6.9.2 beta, never run on a real Windows PC | **[Windows guide](windows/README.md)**, or [test it with your own AI](windows/FIX-WITH-AI.md) |
 
 Hermes Agent must be installed first. These commands only show what would change:
 
@@ -34,8 +34,8 @@ Then run `./install.sh` or `.\install.ps1` to pick from a menu.
 
 ## What you get
 
-- **terminal-look**: a green on black terminal that starts Hermes
-- **full-screen**: the terminal opens in full screen
+- **terminal-look**: a green on black terminal, 111 x 39, that continues your last Hermes chat
+- **full-screen**: optional, the terminal opens in full screen
 - **voice-auto-on**: Hermes starts with voice mode on
 - **tasks-open**: the desktop app opens its running tasks list by itself
 - **chrome-bar-close**: closes Chrome's "automated test software" bar

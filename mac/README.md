@@ -1,6 +1,6 @@
 # Matrix Enabler for Mac
 
-v3.6.9.1. On Windows? Use the [Windows version](../windows/README.md) (beta).
+v3.6.9.2. On Windows? Use the [Windows version](../windows/README.md) (beta).
 
 A green on black, voice first setup for [Hermes Agent](https://github.com/NousResearch/hermes-agent) on macOS. Take all of it or only the parts you like.
 
@@ -15,7 +15,7 @@ git clone https://github.com/jkelvin-com/matrix-enabler.git
 cd matrix-enabler/mac
 ./install.sh --dry-run --all   # see what would change
 ./install.sh                   # pick from a menu
-./install.sh --all             # everything except waveform-fix and auto-resume
+./install.sh --all             # everything except full-screen, waveform-fix and auto-resume
 ```
 
 Or name modules: `./install.sh --terminal-look --voice-auto-on`
@@ -33,8 +33,8 @@ This module is on by default: `--all` and the menu's default choice include it. 
 
 | # | Module | What it does | CPU |
 |---|---|---|---|
-| 1 | `terminal-look` | Adds the Terminal profile "Hermes Cyberpunk" and makes it the default. Every new window starts `hermes`. | none |
-| 2 | `full-screen` | The first Terminal window opens in full screen. | a short script at open, then it exits |
+| 1 | `terminal-look` | Adds the Terminal profile "Hermes Cyberpunk" and makes it the default. Every new window opens at 111 columns x 39 rows and runs `hermes -c`, which continues your last chat. | none |
+| 2 | `full-screen` | Optional, off by default. The first Terminal window opens in full screen. | a short script at open, then it exits |
 | 3 | `voice-auto-on` | `hermes`, `hermes -c` and `hermes -r <chat>` start with voice mode on. Press Ctrl+B once, then talk. | none after start |
 | 4 | `echo-cancel` | **Coming soon.** Nothing is installed yet. | |
 | 5 | `tasks-open` | The desktop app opens its running tasks list by itself. | very small, only when the page changes |
@@ -45,8 +45,8 @@ This module is on by default: `--all` and the menu's default choice include it. 
 
 ## Good to know
 
-- **terminal-look:** quit Terminal (Cmd+Q) and open it again. If the profile is missing, double-click `modules/terminal-look/Hermes Cyberpunk.terminal`. For a plain shell, choose Shell > New Window > Basic.
-- **full-screen:** macOS may ask to let `osascript` control your Mac. It needs a yes to work.
+- **terminal-look:** quit Terminal (Cmd+Q) and open it again. If the profile is missing, double-click `modules/terminal-look/Hermes Cyberpunk.terminal`. For a plain shell, choose Shell > New Window > Basic. With no earlier chat, `hermes -c` says so and a new chat starts. Change the window size in Terminal > Settings > Profiles > Window. Installing this module again sets it back to 111 x 39.
+- **full-screen:** it was on by default before v3.6.9.2. Installing this version over an older one removes it, unless you add `--full-screen`. macOS may ask to let `osascript` control your Mac. It needs a yes to work.
 - **voice-auto-on:** needs voice already set up in Hermes. Skip it once with `command hermes`.
 - **waveform-fix:** this changes the Hermes app source, and a Hermes update may drop it. After installing, run `hermes desktop --build-only`. Details: [issue 181173](https://github.com/NousResearch/hermes-agent/issues/181173).
 - **chrome-bar-close and chrome-auto-allow:**

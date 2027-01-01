@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.6.9.2 (2027-01-01)
+
+- terminal-look: windows open at a fixed 111 columns x 39 rows and run `hermes -c`, so your last chat continues. With no earlier chat, a new one starts.
+- full-screen is now optional and off by default. Installing this version over an older one removes it, unless you ask for it with `--full-screen` (Mac) or `full-screen` (Windows).
+
 ## v3.6.9.1 (2027-01-01)
 
 - Bug reports go by email to bug-matrix@jkelvin.com. `report.ps1` shows the report with private things taken out, then offers an email draft, a plain text copy or a GitHub issue draft. Nothing is sent by itself.

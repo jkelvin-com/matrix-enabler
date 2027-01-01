@@ -1,12 +1,12 @@
 # Shared helpers for install.ps1, uninstall.ps1 and report.ps1.
 # Works in Windows PowerShell 5.1 and PowerShell 7. Keep every .ps1 file plain ASCII: 5.1 misreads anything else.
 
-$Version = '3.6.9.1'
+$Version = '3.6.9.2'
 $AllModules = 'terminal-look', 'full-screen', 'voice-auto-on', 'echo-cancel', 'tasks-open', 'waveform-fix', 'chrome-bar-close', 'chrome-auto-allow'
-$DefaultModules = 'terminal-look', 'full-screen', 'voice-auto-on', 'tasks-open', 'chrome-bar-close', 'chrome-auto-allow'
+$DefaultModules = 'terminal-look', 'voice-auto-on', 'tasks-open', 'chrome-bar-close', 'chrome-auto-allow'
 $Describe = @{
     'terminal-look'     = 'green on black Windows Terminal profile that starts Hermes'
-    'full-screen'       = 'Windows Terminal opens in full screen'
+    'full-screen'       = 'optional, Windows Terminal opens in full screen'
     'voice-auto-on'     = 'hermes starts with voice mode on'
     'echo-cancel'       = 'coming soon, nothing to install yet'
     'tasks-open'        = 'running tasks list opens by itself in the desktop app'

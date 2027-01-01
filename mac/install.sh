@@ -13,7 +13,7 @@ Usage: ./install.sh [--dry-run] [module flags]
 With no module flags you get a menu.
 
   --terminal-look   green on black Terminal profile that starts Hermes
-  --full-screen     Terminal opens in full screen
+  --full-screen     optional: Terminal opens in full screen
   --voice-auto-on   hermes starts with voice mode on
   --tasks-open      running tasks list opens by itself in the desktop app
   --waveform-fix    optional: patches the Hermes app source
@@ -24,7 +24,7 @@ With no module flags you get a menu.
   --no-chrome-auto-allow  leave that one out
   --auto-resume     optional: when a usage limit renews, continues the jobs it
                     stopped. This spends your own usage.
-  --all             everything except waveform-fix and auto-resume
+  --all             everything except full-screen, waveform-fix and auto-resume
   --dry-run         show what would change, change nothing
   --help            this text
 E
@@ -38,7 +38,7 @@ menu() {
     if installed "$m"; then mark=" [installed]"; fi
     say "  $n) $m: $(describe "$m")$mark"
   done
-  printf 'Numbers with spaces (example: 1 3), Enter or a for all except 6 and 9, q to quit: '
+  printf 'Numbers with spaces (example: 1 3), Enter or a for all except 2, 6 and 9, q to quit: '
   read -r picks || picks=q
   [ -n "$picks" ] || picks=a
   for p in $picks; do
@@ -90,9 +90,20 @@ fi
 [ -n "${CHOSEN// /}" ] || { say "Nothing chosen."; exit 0; }
 if dry; then say "Dry run: nothing will be changed."; fi
 
+# Before v3.6.9.2 full-screen was in the default set. Take it away, unless it was asked for by name.
+case " $CHOSEN " in
+  *" full-screen "*) ;;
+  *) if installed full-screen && [ ! -e "$STATE/full-screen/asked" ]; then
+       say "full-screen: no longer in the default set. Keep it with --full-screen."
+       if dry; then say "full-screen: would be removed"; else run_module uninstall full-screen; fi
+     fi ;;
+esac
+
 for m in $ALL_MODULES; do
   case " $CHOSEN " in *" $m "*) run_module install "$m" ;; esac
 done
+
+case " $CHOSEN " in *" full-screen "*) if ! dry && installed full-screen; then : > "$STATE/full-screen/asked"; fi ;; esac
 
 if ! dry && [ -d "$BACKUPS" ]; then say "Backups: $BACKUPS"; fi
 if ! dry; then say "Undo any time with ./uninstall.sh"; fi

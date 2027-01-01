@@ -114,7 +114,7 @@ try {
             $ok = Invoke-Script 'install.ps1' ($mods -join ',')
             $j = Read-Loose $Json
             $f = Read-Loose (Join-Path $env:LOCALAPPDATA 'Microsoft/Windows Terminal/Fragments/matrix-enabler/hermes-cyberpunk.json')
-            $ok -and $j.launchMode -eq 'fullscreen' -and $j.defaultProfile -eq $f.profiles[0].guid -and $f.profiles[0].commandline -match '-Command hermes$'
+            $ok -and $j.launchMode -eq 'fullscreen' -and $j.defaultProfile -eq $f.profiles[0].guid -and $f.profiles[0].commandline -match '-Command "hermes -c; if \(\$LASTEXITCODE\) \{ hermes \}"$' -and $j.initialCols -eq 111 -and $j.initialRows -eq 39
         }
         Test-That "$kind all: uninstall in mixed order restores everything" {
             (Invoke-Script 'uninstall.ps1' 'chrome-bar-close' 'terminal-look') -and (Invoke-Script 'uninstall.ps1' 'voice-auto-on') -and
@@ -124,12 +124,37 @@ try {
 
     New-Fixture 'edits' 'rich'
     Test-That 'later user edits survive an uninstall' {
-        [void](Invoke-Script 'install.ps1' -All)
+        [void](Invoke-Script 'install.ps1' 'full-screen' -All)
         [IO.File]::AppendAllText($Prof, "Set-Alias later ls`n")
         [IO.File]::WriteAllText($Json, [IO.File]::ReadAllText($Json).Replace('"fullscreen"', '"focus"').Replace('"dark"', '"light"'))
         $ok = Invoke-Script 'uninstall.ps1'
         $j = Read-Loose $Json; $p = [IO.File]::ReadAllText($Prof)
         $ok -and $j.launchMode -eq 'focus' -and $j.theme -eq 'light' -and $j.defaultProfile -match '^\{61c5' -and $p -match 'later' -and $p -notmatch 'matrix-enabler'
+    }
+    New-Fixture 'upgrade' 'rich'; $before = Get-Snapshot
+    $mode = { (Read-Loose $Json).launchMode }; $asked = Join-Path $U '.matrix-enabler/state/full-screen/asked'
+    Test-That 'upgrade: the old automatic full screen is removed' {
+        # Installs from before v3.6.9.2 have no "asked" file.
+        [void](Invoke-Script 'install.ps1' 'full-screen'); Remove-Item -LiteralPath $asked; $old = Get-Snapshot
+        $dry = (Invoke-Script 'install.ps1' -All -DryRun) -and $Out -match 'full-screen: would be removed' -and (Get-Snapshot) -ceq $old
+        $dry -and (Invoke-Script 'install.ps1' -All) -and -not (& $mode) -and -not (Test-Path -LiteralPath (Split-Path -Parent $asked))
+    }
+    Test-That 'upgrade: uninstall restores everything' { (Invoke-Script 'uninstall.ps1') -and (Get-Snapshot) -ceq $before }
+    Test-That 'upgrade: full-screen stays when asked for' {
+        [void](Invoke-Script 'install.ps1' 'full-screen'); Remove-Item -LiteralPath $asked
+        (Invoke-Script 'install.ps1' 'full-screen' -All) -and (& $mode) -eq 'fullscreen' -and (Invoke-Script 'install.ps1' -All) -and (& $mode) -eq 'fullscreen'
+    }
+    Test-That 'profile command: a new chat only when there is no earlier one' {
+        New-Fixture 'start' 'bare'; [void](Invoke-Script 'install.ps1' 'terminal-look')
+        $f = Read-Loose (Join-Path $env:LOCALAPPDATA 'Microsoft/Windows Terminal/Fragments/matrix-enabler/hermes-cyberpunk.json')
+        $start = [regex]::Match($f.profiles[0].commandline, '-Command "(.*)"$').Groups[1].Value
+        $bin = Join-Path $U 'bin'; $env:PATH = $bin + [IO.Path]::PathSeparator + $Saved['PATH']
+        $x = foreach ($code in 1, 0) {
+            Write-File (Join-Path $bin 'hermes.ps1') "Write-Output `"ARGS[`$args]`"; if (`$args) { exit $code }; exit 0"
+            (& $Shell -NoProfile -ExecutionPolicy Bypass -Command $start) -join ''
+        }
+        $env:PATH = $Saved['PATH']
+        $x[0] -ceq 'ARGS[-c]ARGS[]' -and $x[1] -ceq 'ARGS[-c]'
     }
     New-Fixture 'broken' 'bare'; Write-File $Json '{ "a": [1, '; $before = Get-Snapshot
     Test-That 'broken settings.json is left alone and reported' { -not (Invoke-Script 'install.ps1' 'full-screen') -and $Out -match 'left alone' -and (Get-Snapshot) -ceq $before }
@@ -148,7 +173,7 @@ try {
 
     # --- flags
     New-Fixture 'flags' 'bare'
-    Test-That '-All leaves out waveform-fix, has auto-allow with its warning' { (Invoke-Script 'install.ps1' -All -DryRun) -and $Out -notmatch 'waveform' -and $Out -match 'chrome-auto-allow: would' -and $Out -match 'WARNING' }
+    Test-That '-All leaves out full-screen and waveform-fix, has auto-allow with its warning' { (Invoke-Script 'install.ps1' -All -DryRun) -and $Out -notmatch 'waveform|full-screen' -and $Out -match 'chrome-auto-allow: would' -and $Out -match 'WARNING' }
     Test-That '-NoChromeAutoAllow leaves it out' { (Invoke-Script 'install.ps1' -All -NoChromeAutoAllow -DryRun) -and $Out -match 'chrome-bar-close: would' -and $Out -notmatch 'auto-allow|WARNING' }
     Test-That 'echo-cancel says coming soon' { (Invoke-Script 'install.ps1' 'echo-cancel') -and $Out -match 'coming soon' }
     Test-That 'menu: installs what was picked' {

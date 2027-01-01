@@ -83,6 +83,26 @@ for kind in rich bare; do
   snap after; same before after || r=1;      ok "$kind all: uninstall in mixed order restores everything" $r
 done
 
+# Size, and full-screen only for those who ask. Installs from before v3.6.9.2 have no "asked" file.
+fresh size bare
+"$ROOT/install.sh" --all > "$T/out"; r=$?
+prefs > "$T/now.plist"
+[ "$($B -c "Print ':Window Settings:$P:columnCount'" "$T/now.plist") $($B -c "Print ':Window Settings:$P:rowCount'" "$T/now.plist")" = "111 39" ] || r=1
+! grep -q full-screen "$T/out" && ! grep -q full-screen "$HOME/.zshrc" && [ ! -e "$HOME/.matrix-enabler/state/full-screen" ] || r=1
+ok "--all: 111 x 39, no full screen" $r
+fs_on()  { [ -e "$FS" ] && grep -q terminal-fullscreen "$HOME/.zshrc"; }
+fs_off() { [ ! -e "$FS" ] && ! grep -q terminal-fullscreen "$HOME/.zshrc" && [ ! -e "$HOME/.matrix-enabler/state/full-screen" ] && [ ! -e "$HOME/.matrix-enabler/terminal-fullscreen.applescript" ]; }
+fresh upgrade rich; snap before
+FS="$HOME/Library/LaunchAgents/local.matrix-enabler.terminal-fullscreen.plist"
+"$ROOT/install.sh" --full-screen --voice-auto-on >/dev/null; rm "$HOME/.matrix-enabler/state/full-screen/asked"; snap old
+"$ROOT/install.sh" --all --dry-run | grep 'full-screen: would be removed' >/dev/null; r=$?; snap dry; same old dry && fs_on || r=1
+"$ROOT/install.sh" --all >/dev/null || r=1; fs_off || r=1; ok "upgrade: the old automatic full screen is removed" $r
+"$ROOT/uninstall.sh" >/dev/null; r=$?; snap after; same before after || r=1; ok "upgrade: uninstall restores everything" $r
+"$ROOT/install.sh" --full-screen >/dev/null; rm "$HOME/.matrix-enabler/state/full-screen/asked"
+"$ROOT/install.sh" --all --full-screen >/dev/null; fs_on; r=$?
+"$ROOT/install.sh" --all >/dev/null; fs_on || r=1; ok "upgrade: full-screen stays when asked for" $r
+"$ROOT/uninstall.sh" --full-screen >/dev/null; fs_off; ok "full-screen: can be removed alone" $?
+
 # Later edits by the user must survive an uninstall.
 fresh edits rich
 "$ROOT/install.sh" --all >/dev/null
@@ -104,6 +124,13 @@ say_voice "hermes" | grep -F 'ARGS[] TYPED[/voice on]' >/dev/null; ok "voice: ty
 say_voice "hermes /voice on" | grep -F 'ARGS[] TYPED[/voice on]' >/dev/null; ok "voice: hermes /voice on is the same" $?
 say_voice "hermes -c" | grep -F 'ARGS[-c] TYPED[/voice on]' >/dev/null; ok "voice: typed for hermes -c" $?
 say_voice "hermes doctor" | grep -F 'ARGS[doctor] TYPED[]' >/dev/null; ok "voice: not typed for hermes doctor" $?
+# shellcheck disable=SC2016
+printf '#!/bin/bash\n[ "$*" != -c ] || exit 1\nread -r -t 2 x; echo "ARGS[$*] TYPED[$x]"\n' > "$T/bin/hermes"
+START="$(plutil -extract CommandString raw "$ROOT/modules/terminal-look/Hermes Cyberpunk.terminal")"
+say_voice "$START" | grep -F 'ARGS[] TYPED[/voice on]' >/dev/null; ok "profile command: a new chat when there is no earlier one" $?
+# shellcheck disable=SC2016
+printf '#!/bin/bash\necho "ARGS[$*]"\n' > "$T/bin/hermes"
+[ "$(/bin/zsh -fc "$START")" = 'ARGS[-c]' ] && r=0 || r=1; ok "profile command: only continues when there is one" $r
 fresh menu bare
 # shellcheck disable=SC2016
 R="$ROOT" pty /bin/zsh -fc '/usr/bin/perl -e '"'"'for (split //, "3 5\n") { ioctl(STDIN, 0x80017472, $_) }'"'"'; "$R/install.sh"' >/dev/null
@@ -160,7 +187,7 @@ choose yes 1; r=$?
 case "$(cat "$T/opened")" in "$MAIL"*) ;; *) r=1 ;; esac
 [ "$(wc -c < "$T/opened")" -le 2000 ] || r=1
 sed 's/.*&body=//' "$T/opened" | perl -pe 's/%([0-9A-F]{2})/chr hex $1/ge' | tr -d '\r' > "$T/body"
-[ "$(cat "$T/body")" = "$(cat "$T/copied")" ] && grep -q 'End of report' "$T/copied" && tail -n 1 "$T/out" | grep -q 'Nothing was sent' || r=1
+[ "$(cat "$T/body")" = "$(cat "$T/copied")" ] && grep -q 'End of report' "$T/copied" && tail -n 1 "$T/out" | grep 'Nothing was sent' >/dev/null || r=1
 ok "report: a short one goes into the email draft" $r
 perl -e 'print "it broke here. " x 6000' > "$HOME/.matrix-enabler/tester-notes.txt"
 choose yes 1; r=$?
@@ -194,7 +221,7 @@ V="$(sed -n 's/^## v\([0-9.]*\).*/\1/p' "$ROOT/../CHANGELOG.md" | sed -n 1p)"
 
 # --all leaves out waveform-fix, echo-cancel is a placeholder, bad input fails.
 fresh misc bare
-"$ROOT/install.sh" --all --dry-run > "$T/out" 2>&1; ! grep -Eq "waveform|auto-resume" "$T/out"; ok "--all leaves out waveform-fix and auto-resume" $?
+"$ROOT/install.sh" --all --dry-run > "$T/out" 2>&1; ! grep -Eq "waveform|auto-resume|full-screen" "$T/out"; ok "--all leaves out full-screen, waveform-fix and auto-resume" $?
 grep -q 'chrome-auto-allow: would' "$T/out" && grep -q WARNING "$T/out"; ok "--all has chrome-auto-allow, with its warning" $?
 "$ROOT/install.sh" --all --no-chrome-auto-allow --dry-run > "$T/out" 2>&1; grep -q 'chrome-bar-close: would' "$T/out" && ! grep -Eq 'chrome-auto-allow|WARNING' "$T/out"; ok "--no-chrome-auto-allow leaves it out" $?
 "$ROOT/install.sh" --echo-cancel | grep "coming soon" >/dev/null; ok "echo-cancel says coming soon" $?

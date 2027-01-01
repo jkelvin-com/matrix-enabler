@@ -46,8 +46,9 @@ STEPS
    Show me what it would change. Go on when I say yes.
 4. Install one module at a time (install.ps1 terminal-look, and so on). After each one, check it for real,
    and ask me what I see when you cannot see it yourself:
-   - terminal-look: after reopening Windows Terminal, a green on black window opens and Hermes starts.
-   - full-screen: a new Windows Terminal window fills the screen.
+   - terminal-look: after reopening Windows Terminal, a green on black window opens at 111 x 39 and Hermes
+     continues the last chat, or starts a new one when there is none.
+   - full-screen (optional, not in -All): a new Windows Terminal window fills the screen.
    - voice-auto-on: in a new window, "hermes" shows voice mode on by itself, "hermes doctor" does not get
      "/voice on" typed into it, and nothing is left on the command line after Hermes ends.
    - tasks-open: the Hermes desktop app opens its running tasks list by itself.
