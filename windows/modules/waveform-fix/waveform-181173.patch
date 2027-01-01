@@ -1,0 +1,33 @@
+diff --git a/apps/desktop/src/app/chat/composer/hooks/use-voice-conversation.ts b/apps/desktop/src/app/chat/composer/hooks/use-voice-conversation.ts
+index 0c442e3f23..5a4ba30325 100644
+--- a/apps/desktop/src/app/chat/composer/hooks/use-voice-conversation.ts
++++ b/apps/desktop/src/app/chat/composer/hooks/use-voice-conversation.ts
+@@ -1356,7 +1356,18 @@ export function useVoiceConversation({
+           const take = listener.beginTake(conversation.owner)
+           bargeTakeRef.current = take
+           take.speechStarted()
+-          stopBargePcmRef.current = mic.onPcm(take.pushPcm)
++          const offPcm = mic.onPcm(take.pushPcm)
++          // The recorder is idle here: feed the call strip's waveform from the same mic.
++          const offLevel = mic.onLevel(level => {
++            if (document.visibilityState === 'visible') {
++              levelStore.set(level)
++            }
++          })
++          stopBargePcmRef.current = () => {
++            offPcm()
++            offLevel()
++            levelStore.set(0)
++          }
+         }
+       },
+       onUtterance: audio => {
+@@ -1397,7 +1408,7 @@ export function useVoiceConversation({
+         }
+       }
+     })
+-  }, [cutReply, listener, onTranscribeAudio, pendingResponse, submitCapturedUtterance])
++  }, [cutReply, levelStore, listener, onTranscribeAudio, pendingResponse, submitCapturedUtterance])
+ 
+   const reopenMicRef = useRef<() => Promise<void>>(async () => undefined)
+ 

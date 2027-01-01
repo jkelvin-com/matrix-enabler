@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Stands in for the hermes command in the tests: keeps scheduled jobs in a file, runs nothing."""
+import json, os, sys
+home = os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
+path = os.path.join(home, "cron", "jobs.json")
+args = sys.argv[1:]
+if args[:1] != ["cron"]:
+    print("ARGS[%s]" % " ".join(args)); sys.exit()
+if os.environ.get("FAKE_HERMES_FAIL"):
+    sys.exit("no scheduler")
+jobs = []
+if os.path.exists(path):
+    with open(path) as f:
+        jobs = json.load(f)["jobs"]
+if args[1] == "create":
+    new, rest = {"id": "job%d" % (len(jobs) + 1), "state": "scheduled", "enabled": True}, args[2:]
+    plain = []
+    while rest:
+        a = rest.pop(0)
+        if a in ("--no-agent", "--no-wrap-response"): new[a[2:].replace("-", "_")] = True
+        elif a.startswith("--"): new[a[2:].replace("-", "_")] = rest.pop(0)
+        else: plain.append(a)
+    new["when"], new["prompt"] = plain[0], (plain + [""])[1]
+    jobs.append(new); print("Created job: " + new["id"])
+elif args[1] == "remove":
+    jobs = [j for j in jobs if j["id"] != args[2]]
+if jobs:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump({"jobs": jobs}, f)
+elif os.path.exists(path):
+    os.remove(path); os.rmdir(os.path.dirname(path))

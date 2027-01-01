@@ -6,6 +6,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 . "$ROOT/lib/common.sh"
 
 usage() {
+  say "Matrix Enabler v$VERSION for Mac"
   cat <<'E'
 Usage: ./install.sh [--dry-run] [module flags]
 
@@ -21,7 +22,9 @@ With no module flags you get a menu.
                         Any program on this Mac could then control Chrome and
                         the accounts signed in to it.
   --no-chrome-auto-allow  leave that one out
-  --all             everything except waveform-fix
+  --auto-resume     optional: when a usage limit renews, continues the jobs it
+                    stopped. This spends your own usage.
+  --all             everything except waveform-fix and auto-resume
   --dry-run         show what would change, change nothing
   --help            this text
 E
@@ -29,20 +32,20 @@ E
 
 menu() {
   local m n=0 picks p mark ans
-  say "Matrix Enabler: choose modules"
+  say "Matrix Enabler v$VERSION for Mac: choose modules"
   for m in $ALL_MODULES; do
     n=$((n + 1)); mark=""
     if installed "$m"; then mark=" [installed]"; fi
     say "  $n) $m: $(describe "$m")$mark"
   done
-  printf 'Numbers with spaces (example: 1 3), Enter or a for all except 6, q to quit: '
+  printf 'Numbers with spaces (example: 1 3), Enter or a for all except 6 and 9, q to quit: '
   read -r picks || picks=q
   [ -n "$picks" ] || picks=a
   for p in $picks; do
     case "$p" in
       a|A) CHOSEN="$CHOSEN $DEFAULT_MODULES" ;;
       q|Q) exit 0 ;;
-      [1-8])
+      [1-9])
         n=0
         for m in $ALL_MODULES; do
           n=$((n + 1))

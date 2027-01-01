@@ -1,7 +1,8 @@
 # shellcheck shell=bash disable=SC2034
 # Shared helpers for install.sh and uninstall.sh. Works with the bash 3.2 that macOS ships.
 
-ALL_MODULES="terminal-look full-screen voice-auto-on echo-cancel tasks-open waveform-fix chrome-bar-close chrome-auto-allow"
+VERSION="3.6.9"
+ALL_MODULES="terminal-look full-screen voice-auto-on echo-cancel tasks-open waveform-fix chrome-bar-close chrome-auto-allow auto-resume"
 DEFAULT_MODULES="terminal-look full-screen voice-auto-on tasks-open chrome-bar-close chrome-auto-allow"
 
 ME_HOME="${MATRIX_ENABLER_HOME:-$HOME/.matrix-enabler}"
@@ -28,6 +29,7 @@ describe() {
     waveform-fix)  echo "optional, changes the Hermes app source" ;;
     chrome-bar-close)  echo "closes Chrome's automated test software bar" ;;
     chrome-auto-allow) echo "clicks Allow on Chrome's remote debugging box (read the warning)" ;;
+    auto-resume)   echo "optional, continues jobs a usage limit stopped (spends your usage)" ;;
   esac
 }
 
@@ -127,7 +129,7 @@ warn_if_not_zsh() {
 }
 
 check_system() {
-  [ "$(uname -s)" = Darwin ] || die "Matrix Enabler is for macOS only."
+  [ "$(uname -s)" = Darwin ] || die "this is the Mac version. For Windows, use the windows folder."
   [ "$(id -u)" -ne 0 ] || die "run this as your normal user, without sudo."
 }
 

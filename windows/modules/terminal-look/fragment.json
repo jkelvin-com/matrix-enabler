@@ -1,0 +1,39 @@
+{
+  "profiles": [
+    {
+      "guid": "{70f7ddae-4339-5fbb-8e51-c92fc8113203}",
+      "name": "Hermes Cyberpunk",
+      "commandline": "@COMMANDLINE@",
+      "startingDirectory": "%USERPROFILE%",
+      "colorScheme": "Hermes Cyberpunk",
+      "font": { "face": "Courier New", "size": 14 },
+      "cursorShape": "vintage",
+      "intenseTextStyle": "bright"
+    }
+  ],
+  "schemes": [
+    {
+      "name": "Hermes Cyberpunk",
+      "background": "#000000",
+      "foreground": "#22FF33",
+      "cursorColor": "#22FF33",
+      "selectionBackground": "#073900",
+      "black": "#000000",
+      "red": "#FB002E",
+      "green": "#1AC628",
+      "yellow": "#AAFF09",
+      "blue": "#16A767",
+      "purple": "#39FF8E",
+      "cyan": "#22FFBC",
+      "white": "#8FFFA5",
+      "brightBlack": "#1A7A24",
+      "brightRed": "#FC3260",
+      "brightGreen": "#22FF33",
+      "brightYellow": "#CCFF3D",
+      "brightBlue": "#35FF9A",
+      "brightPurple": "#72FFB2",
+      "brightCyan": "#5BFFD8",
+      "brightWhite": "#DAFFE0"
+    }
+  ]
+}

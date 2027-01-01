@@ -15,10 +15,11 @@ cat > "$T/bin/defaults" <<E
 case "\$2" in "$T"/*) exec /usr/bin/defaults "\$@" ;; *) echo "BLOCKED defaults \$*" >> "$T/blocked"; exit 99 ;; esac
 E
 printf '#!/bin/bash\necho "$*" >> "%s/launchctl.log"\n' "$T" > "$T/bin/launchctl"
-printf '#!/bin/bash\necho "ARGS[$*]"\n' > "$T/bin/hermes"
+cp "$ROOT/tests/fake-hermes" "$T/bin/hermes"
 chmod +x "$T"/bin/*
 export PATH="$T/bin:/usr/bin:/bin:/usr/sbin:/sbin" SHELL=/bin/zsh
-unset ZDOTDIR HERMES_HOME MATRIX_ENABLER_HOME
+export PYTHONDONTWRITEBYTECODE=1   # the stand-in hermes is Python
+unset ZDOTDIR HERMES_HOME MATRIX_ENABLER_HOME MATRIX_ENABLER_NOTIFY
 
 prefs() { /usr/bin/defaults export "$MATRIX_ENABLER_TERMINAL_DOMAIN" - ; }
 snap()  { prefs > "$T/$1.prefs"; rm -rf "$T/$1.home"; cp -Rp "$HOME" "$T/$1.home"; rm -rf "$T/$1.home/.matrix-enabler"; }
@@ -47,7 +48,7 @@ fresh() {
   fi
 }
 
-MODS="terminal-look full-screen voice-auto-on tasks-open chrome-bar-close chrome-auto-allow"
+MODS="terminal-look full-screen voice-auto-on tasks-open chrome-bar-close chrome-auto-allow auto-resume"
 if [ -n "${HERMES_SRC:-}" ]; then MODS="$MODS waveform-fix"; fi
 
 for kind in rich bare; do
@@ -134,15 +135,28 @@ printf '#!/bin/bash\nexit 2\n' > "$T/bin/xcode-select"; chmod +x "$T/bin/xcode-s
 ! "$ROOT/install.sh" --chrome-bar-close >/dev/null 2>&1; r=$?; snap after; same before after || r=1
 rm "$T/bin/xcode-select"; ok "chrome: stops cleanly without Command Line Tools" $r
 
+# auto-resume: its own tests, one job however often it is installed, and clean refusals.
+python3 "$ROOT/tests/auto_resume_test.py" > "$T/out" 2>&1; r=$?; [ $r -eq 0 ] || cat "$T/out"; ok "auto-resume: $(grep -Eo 'Ran [0-9]+ tests' "$T/out")" $r
+cp "$ROOT/tests/fake-hermes" "$T/bin/hermes"
+fresh resume bare; snap before
+FAKE_HERMES_FAIL=1 "$ROOT/install.sh" --auto-resume >/dev/null 2>&1; r=$?; snap after; [ $r -ne 0 ] && same before after; ok "auto-resume: nothing is left when Hermes refuses" $?
+MATRIX_ENABLER_NOTIFY=telegram:123 "$ROOT/install.sh" --auto-resume > "$T/out"; "$ROOT/install.sh" --auto-resume >/dev/null
+[ "$(grep -o '"id"' "$HOME/.hermes/cron/jobs.json" | wc -l)" -eq 1 ] && grep -q '"deliver": "telegram:123"' "$HOME/.hermes/cron/jobs.json" && grep -q 'spend your own Claude usage' "$T/out"; ok "auto-resume: one job, chosen delivery, says it spends usage" $?
+"$ROOT/uninstall.sh" >/dev/null; mkdir -p "$HOME/.hermes/scripts"; echo mine > "$HOME/.hermes/scripts/auto_resume.py"; snap before
+! "$ROOT/install.sh" --auto-resume >/dev/null 2>&1; r=$?; snap after; same before after || r=1; ok "auto-resume: a script of the same name is not touched" $r
+
 # An existing hermes alias, and a linked .zshrc.
 fresh alias rich; echo 'alias hermes=foo' > "$HOME/.zshrc"; snap before
 "$ROOT/install.sh" --voice-auto-on >/dev/null 2>&1; snap after; same before after; ok "own hermes alias: skipped" $?
 fresh link rich; mv "$HOME/.zshrc" "$HOME/real"; ln -s real "$HOME/.zshrc"
 "$ROOT/install.sh" --voice-auto-on >/dev/null; [ -L "$HOME/.zshrc" ] && grep -q matrix-enabler "$HOME/real"; ok "linked .zshrc stays a link" $?
 
+V="$(sed -n 's/^## v\([0-9.]*\).*/\1/p' "$ROOT/../CHANGELOG.md" | sed -n 1p)"
+[ -n "$V" ] && grep -q "^VERSION=\"$V\"" "$ROOT/lib/common.sh" && grep -q "^\$Version = '$V'" "$ROOT/../windows/lib/common.ps1"; ok "both installers carry the changelog version" $?
+
 # --all leaves out waveform-fix, echo-cancel is a placeholder, bad input fails.
 fresh misc bare
-"$ROOT/install.sh" --all --dry-run > "$T/out" 2>&1; ! grep -q waveform "$T/out"; ok "--all leaves out waveform-fix" $?
+"$ROOT/install.sh" --all --dry-run > "$T/out" 2>&1; ! grep -Eq "waveform|auto-resume" "$T/out"; ok "--all leaves out waveform-fix and auto-resume" $?
 grep -q 'chrome-auto-allow: would' "$T/out" && grep -q WARNING "$T/out"; ok "--all has chrome-auto-allow, with its warning" $?
 "$ROOT/install.sh" --all --no-chrome-auto-allow --dry-run > "$T/out" 2>&1; grep -q 'chrome-bar-close: would' "$T/out" && ! grep -Eq 'chrome-auto-allow|WARNING' "$T/out"; ok "--no-chrome-auto-allow leaves it out" $?
 "$ROOT/install.sh" --echo-cancel | grep "coming soon" >/dev/null; ok "echo-cancel says coming soon" $?

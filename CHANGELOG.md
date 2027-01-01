@@ -1,13 +1,14 @@
 # Changelog
 
-## v1.1.0 (2027-01-01)
+## v3.6.9 (2027-01-01)
 
-- New module chrome-bar-close: closes Chrome's "automated test software" bar.
-- New module chrome-auto-allow: clicks Allow on Chrome's "Allow remote debugging?" box. It is on by default and prints a warning. Leave it out with `--no-chrome-auto-allow`.
-- Pressing Enter in the menu now picks the default set.
+Two versions in one repo, and a new version number. This entry also covers the earlier 1.0.0 and 1.1.0.
 
-## v1.0.0 (2027-01-01)
-
-- First release: terminal-look, full-screen, voice-auto-on, tasks-open, and the optional waveform-fix.
+- The Mac version is now in `mac/`. If you cloned before, run `git pull` and use `mac/install.sh` and `mac/uninstall.sh`. What you installed keeps working.
+- New Windows version in `windows/`. It is a beta and has never run on a real Windows PC. `FIX-WITH-AI.md` lets your own AI helper test and repair it, and `report.ps1` makes a report that it never sends by itself.
+- New optional Mac module auto-resume: continues background jobs that a usage limit stopped, after the limit renews. Off by default, because it spends your own usage.
+- chrome-bar-close: closes Chrome's "automated test software" bar.
+- chrome-auto-allow: clicks Allow on Chrome's "Allow remote debugging?" box. It is on by default and prints a warning. Leave it out with `--no-chrome-auto-allow` (Mac) or `-NoChromeAutoAllow` (Windows).
+- terminal-look, full-screen, voice-auto-on, tasks-open, and the optional waveform-fix.
 - echo-cancel has a reserved slot and is coming soon.
-- Installer with menu, flags, dry run and backups, plus an uninstaller.
+- Installers with menu, dry run and backups, plus uninstallers. Enter in the menu picks the default set.
