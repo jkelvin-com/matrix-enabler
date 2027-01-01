@@ -145,7 +145,7 @@ grep -q 'chrome-bar-close: would' "$T/out" && ! grep -q 'chrome-auto-allow: woul
 # Chrome helper: matching rules, and one program that only gets the jobs that were installed.
 cp "$ROOT/tests/match.swift" "$T/main.swift"   # swiftc wants this name for a file that runs
 swiftc -o "$T/match" "$ROOT/lib/chrome-helper/match.swift" "$T/main.swift"
-"$T/match"; ok "chrome: matches only the bar's X and the box's Allow" $?
+"$T/match"; ok "chrome: matches only the bar's X and the box's Allow, and knows a parked box" $?
 # shellcheck disable=SC1003
 jobs_are() { [ "$(plutil -extract ProgramArguments json -o - "$HOME/Library/LaunchAgents/local.matrix-enabler.chrome.plist" | tr -d '[]"\\' | cut -d, -f2-)" = "$1" ]; }
 fresh chrome bare; snap before

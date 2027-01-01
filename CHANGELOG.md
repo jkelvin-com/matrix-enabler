@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.6.9.3 (2027-01-01)
+
+- chrome-auto-allow (Mac): with Stage Manager, the Allow box can be parked at the side, partly off the screen, where clicks do nothing. Chrome is now brought to the centre first, the position is read again, and then Allow is clicked. Run `./install.sh` again to get it. macOS may ask for the Accessibility permission again, because the helper is rebuilt.
+- Windows: no change except the version number.
+
 ## v3.6.9.2 (2027-01-01)
 
 - terminal-look: windows open at a fixed 111 columns x 39 rows and run `hermes -c`, so your last chat continues. With no earlier chat, a new one starts.

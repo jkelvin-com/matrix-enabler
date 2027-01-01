@@ -1,6 +1,8 @@
 // Decides which two things in Chrome may be pressed. Everything else is ignored.
 // Texts are copied from Chrome's own language files: English, Simplified Chinese, Traditional Chinese.
 
+import CoreGraphics
+
 struct Info {
     var role = "", subrole = "", title = "", value = "", desc = ""
     var children: [Node] = []
@@ -68,4 +70,17 @@ func allowBox(_ windows: [Node]) -> (box: Node, allow: Node)? {
         }
     }
     return nil
+}
+
+// Stage Manager can park the box at the side, partly off the screen, where clicks do nothing.
+// It is settled when one screen holds all of it at a real size, not as a small thumbnail.
+func settled(_ box: CGRect, _ screens: [CGRect]) -> Bool {
+    box.width >= 300 && screens.contains { $0.contains(box) }
+}
+
+// Where to click to bring Chrome to the centre: the top edge of its largest settled window, above any page.
+func topEdge(_ windows: [CGRect], box: CGRect, _ screens: [CGRect]) -> CGPoint? {
+    windows.filter { settled($0, screens) && !box.insetBy(dx: -2, dy: -2).contains($0) }
+        .max { $0.width * $0.height < $1.width * $1.height }
+        .map { CGPoint(x: $0.midX, y: $0.minY + 4) }
 }

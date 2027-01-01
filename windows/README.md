@@ -1,6 +1,6 @@
 # Matrix Enabler for Windows (beta)
 
-v3.6.9.2. On a Mac? Use the [Mac version](../mac/README.md).
+v3.6.9.3. On a Mac? Use the [Mac version](../mac/README.md).
 
 > **Beta. Untested on a real Windows PC.** It was written on a Mac and checked there with fake Windows folders. Expect rough edges, and please [help test it](FIX-WITH-AI.md).
 

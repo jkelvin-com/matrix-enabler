@@ -42,4 +42,18 @@ expect("popup page with that title left alone", allowBox([Fake("AXWindow", title
 expect("no Cancel left alone", allowBox([box(title, [yes])]) == nil)
 expect("two Allow buttons left alone", allowBox([box(title, [no, yes, button("Allow")])]) == nil)
 expect("bar is not a box", allowBox([bar([text(controlled), x])]) == nil)
+
+// Geometry: a 1710 x 1112 screen with a second one on its left.
+let main1 = CGRect(x: 0, y: 0, width: 1710, height: 1112), left = CGRect(x: -1920, y: 0, width: 1920, height: 1080)
+let centred = CGRect(x: 604, y: 345, width: 448, height: 240), parked = CGRect(x: -224, y: 30, width: 448, height: 240)
+let thumb = CGRect(x: 20, y: 200, width: 120, height: 64), page = CGRect(x: 200, y: 40, width: 1200, height: 900)
+expect("centred box is settled", settled(centred, [main1]))
+expect("half off screen is parked", !settled(parked, [main1]))
+expect("across two screens is parked", !settled(parked, [main1, left]))
+expect("second screen is settled", settled(centred.offsetBy(dx: -1500, dy: 0), [main1, left]))
+expect("thumbnail is parked", !settled(thumb, [main1]))
+expect("no screen, not settled", !settled(centred, []))
+expect("top edge of the largest window", topEdge([thumb, parked, centred, page], box: parked, [main1]) == CGPoint(x: 800, y: 44))
+expect("never the box itself", topEdge([centred], box: centred, [main1]) == nil)
+expect("no settled window, no click", topEdge([thumb, parked], box: parked, [main1]) == nil)
 exit(bad == 0 ? 0 : 1)

@@ -81,21 +81,56 @@ func click(_ p: CGPoint) {
     post(.mouseMoved, before)
 }
 
-// Returns true if a box is showing.
-func clickAllow(_ all: [Shown]) -> Bool {
+func screens() -> [CGRect] {
+    var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
+    guard CGGetActiveDisplayList(16, &ids, &n) == .success else { return [] }
+    return ids.prefix(Int(n)).map { CGDisplayBounds($0) }
+}
+
+// The box and its Allow button, with the positions they have right now.
+struct Target {
+    let box: AXUIElement, frame: CGRect, point: CGPoint
+    func ready(_ all: [Shown], _ pid: pid_t) -> Bool {
+        settled(frame, screens()) && all.contains { $0.pid == pid && $0.frame.insetBy(dx: -2, dy: -2).contains(frame) }
+    }
+}
+func target(_ pid: pid_t) -> Target? {
+    guard let m = allowBox(chromeWindows(pid)), let box = m.box as? Element, let button = m.allow as? Element,
+          let bf = box.frame, let f = button.frame, f.width > 0, f.height > 0, bf.contains(f) else { return nil }
+    return Target(box: box.ax, frame: bf, point: CGPoint(x: f.midX, y: f.midY))
+}
+
+func forward(_ app: NSRunningApplication?, wait: useconds_t = 0) {
+    app?.activate(options: [.activateIgnoringOtherApps]); usleep(wait)
+}
+
+// Bring Chrome to the centre: first ask macOS, and if the box is still parked, click the top edge of Chrome's largest window.
+func centre(_ pid: pid_t) {
+    forward(NSRunningApplication(processIdentifier: pid), wait: 900_000)
+    let all = shown()
+    guard let t = target(pid), !t.ready(all, pid),
+          let p = topEdge(all.filter { $0.pid == pid }.map { $0.frame }, box: t.frame, screens()) else { return }
+    var hit: AXUIElement?, owner: pid_t = 0
+    guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p.x), Float(p.y), &hit) == .success,
+          let e = hit, AXUIElementGetPid(e, &owner) == .success, owner == pid else { return }   // another app is on top there
+    click(p); usleep(700_000)
+}
+
+// Returns true if a box is showing. tries: how often this box was handled already.
+func clickAllow(_ all: [Shown], tries: Int) -> Bool {
     for pid in Set(all.map { $0.pid }) {
-        guard let m = allowBox(chromeWindows(pid)), let box = m.box as? Element, let button = m.allow as? Element,
-              let bf = box.frame, let f = button.frame, f.width > 0, f.height > 0, bf.contains(f),
-              all.contains(where: { $0.pid == pid && $0.frame.insetBy(dx: -2, dy: -2).contains(bf) }) else { continue }
-        let p = CGPoint(x: f.midX, y: f.midY)
+        guard var t = target(pid) else { continue }
         var back: NSRunningApplication?
-        if !lands(p, in: box.ax) {   // something covers it: bring Chrome forward, then look again
+        // Parked at the side, covered, or the last click did not clear it: centre Chrome, then read the position again.
+        if tries > 0 || !t.ready(all, pid) || !lands(t.point, in: t.box) {
             back = NSWorkspace.shared.frontmostApplication
-            NSRunningApplication(processIdentifier: pid)?.activate(options: [])
-            usleep(800_000)
+            log("bringing Chrome to the centre")
+            centre(pid)
+            guard let again = target(pid) else { forward(back); return true }
+            t = again
         }
-        if lands(p, in: box.ax) { click(p); log("clicked Allow") } else { log("Allow box is covered, not clicked") }
-        back?.activate(options: [])
+        if lands(t.point, in: t.box) { click(t.point); log("clicked Allow") } else { log("Allow box is covered, not clicked") }
+        forward(back)
         return true
     }
     return false
@@ -148,7 +183,7 @@ while true {
         if all != last { last = all; boxUntil = now.addingTimeInterval(4) }
         if allow && now >= nextBox {
             nextBox = now.addingTimeInterval(now < boxUntil ? 0.9 : 4.9)
-            if clickAllow(all) {
+            if clickAllow(all, tries: boxTries) {
                 boxTries += 1; boxUntil = Date().addingTimeInterval(30); nextBar = .distantPast
                 if boxTries > 5 { nextBox = Date().addingTimeInterval(30) }   // will not clear: do not keep taking the mouse
             } else { boxTries = 0 }

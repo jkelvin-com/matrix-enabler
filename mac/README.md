@@ -1,6 +1,6 @@
 # Matrix Enabler for Mac
 
-v3.6.9.2. On Windows? Use the [Windows version](../windows/README.md) (beta).
+v3.6.9.3. On Windows? Use the [Windows version](../windows/README.md) (beta).
 
 A green on black, voice first setup for [Hermes Agent](https://github.com/NousResearch/hermes-agent) on macOS. Take all of it or only the parts you like.
 
@@ -54,7 +54,7 @@ This module is on by default: `--all` and the menu's default choice include it. 
   - Turn on `matrix-enabler-chrome` in System Settings > Privacy & Security > Accessibility. No other permission is needed. If an update builds it again, macOS may need you to remove it from that list and add it again.
   - It matches the exact texts of that one bar and that one box, in English and Chinese (Simplified and Traditional), in Google Chrome only. If Chrome changes the texts, it does nothing.
   - The bar is how Chrome tells you a program is controlling it. Closing it does not stop that program.
-  - Allow needs a real click, so the pointer jumps there and back. If another app covers the box, Chrome comes forward for a moment.
+  - Allow needs a real click, so the pointer jumps there and back. If another app covers the box, or Stage Manager parked it at the side, Chrome comes to the centre for a moment.
   - CPU is worked out from the measured cost of one look, on one Apple silicon Mac with one Chrome window. More windows cost a little more. The log is `~/.matrix-enabler/chrome/helper.log`.
 - **auto-resume:**
   - A Hermes scheduled job runs a small script every 9 minutes. The check itself uses no model and no tokens. The jobs it continues do, on your own plan.
