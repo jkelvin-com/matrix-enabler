@@ -15,6 +15,8 @@ With no module flags you get a menu.
   --terminal-look   green on black Terminal profile that starts Hermes
   --full-screen     optional: Terminal opens in full screen
   --voice-auto-on   hermes starts with voice mode on
+  --echo-cancel     talk over spoken replies without them cutting themselves off,
+                    and stop listening when you stop talking
   --tasks-open      running tasks list opens by itself in the desktop app
   --waveform-fix    optional: patches the Hermes app source
   --chrome-bar-close    closes Chrome's "automated test software" bar
@@ -24,7 +26,11 @@ With no module flags you get a menu.
   --no-chrome-auto-allow  leave that one out
   --auto-resume     optional: when a usage limit renews, continues the jobs it
                     stopped. This spends your own usage.
-  --all             everything except full-screen, waveform-fix and auto-resume
+  --passwords-coded  optional: types the iCloud Passwords code into Chrome's
+                    pop-up. Anything that can open that pop-up then gets past
+                    Apple's check.
+  --all             everything except full-screen, waveform-fix, auto-resume and
+                    passwords-coded
   --dry-run         show what would change, change nothing
   --help            this text
 E
@@ -38,20 +44,25 @@ menu() {
     if installed "$m"; then mark=" [installed]"; fi
     say "  $n) $m: $(describe "$m")$mark"
   done
-  printf 'Numbers with spaces (example: 1 3), Enter or a for all except 2, 6 and 9, q to quit: '
+  printf 'Numbers with spaces (example: 1 3), Enter or a for all except 2, 6, 9 and 10, q to quit: '
   read -r picks || picks=q
   [ -n "$picks" ] || picks=a
   for p in $picks; do
     case "$p" in
       a|A) CHOSEN="$CHOSEN $DEFAULT_MODULES" ;;
       q|Q) exit 0 ;;
-      [1-9])
+      [1-9]|10)
         n=0
         for m in $ALL_MODULES; do
           n=$((n + 1))
           [ "$n" = "$p" ] || continue
           if [ "$m" = waveform-fix ]; then
             printf 'waveform-fix edits the Hermes app source, and a Hermes update may drop it. Continue? [y/N] '
+            read -r ans || ans=n
+            case "$ans" in y|Y|yes) ;; *) continue ;; esac
+          fi
+          if [ "$m" = passwords-coded ]; then
+            printf 'passwords-coded gets past the check Apple makes before Chrome may use your saved passwords. Continue? [y/N] '
             read -r ans || ans=n
             case "$ans" in y|Y|yes) ;; *) continue ;; esac
           fi

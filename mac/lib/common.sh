@@ -1,9 +1,9 @@
 # shellcheck shell=bash disable=SC2034
 # Shared helpers for install.sh and uninstall.sh. Works with the bash 3.2 that macOS ships.
 
-VERSION="3.6.9.3"
-ALL_MODULES="terminal-look full-screen voice-auto-on echo-cancel tasks-open waveform-fix chrome-bar-close chrome-auto-allow auto-resume"
-DEFAULT_MODULES="terminal-look voice-auto-on tasks-open chrome-bar-close chrome-auto-allow"
+VERSION="3.6.9.4"
+ALL_MODULES="terminal-look full-screen voice-auto-on echo-cancel tasks-open waveform-fix chrome-bar-close chrome-auto-allow auto-resume passwords-coded"
+DEFAULT_MODULES="terminal-look voice-auto-on echo-cancel tasks-open chrome-bar-close chrome-auto-allow"
 
 ME_HOME="${MATRIX_ENABLER_HOME:-$HOME/.matrix-enabler}"
 HERMES_DIR="${HERMES_HOME:-$HOME/.hermes}"
@@ -24,12 +24,13 @@ describe() {
     terminal-look) echo "green on black Terminal profile that starts Hermes" ;;
     full-screen)   echo "optional, Terminal opens in full screen" ;;
     voice-auto-on) echo "hermes starts with voice mode on" ;;
-    echo-cancel)   echo "coming soon, nothing to install yet" ;;
+    echo-cancel)   echo "talk over spoken replies, and stop listening when you stop talking" ;;
     tasks-open)    echo "running tasks list opens by itself in the desktop app" ;;
     waveform-fix)  echo "optional, changes the Hermes app source" ;;
     chrome-bar-close)  echo "closes Chrome's automated test software bar" ;;
     chrome-auto-allow) echo "clicks Allow on Chrome's remote debugging box (read the warning)" ;;
     auto-resume)   echo "optional, continues jobs a usage limit stopped (spends your usage)" ;;
+    passwords-coded) echo "optional, types the iCloud Passwords code in Chrome (read the warning)" ;;
   esac
 }
 
@@ -122,6 +123,53 @@ write_zshrc() {
     cat "$1" > "$ZSHRC"
   fi
   rm -f "$1"
+}
+
+# For the modules with a small Swift program. It is built on this Mac, and the same source is not
+# built twice, because macOS asks for a permission again after a new build.
+need_swift() {
+  # Without the tools, plain swiftc only opens an Apple install window, so check first.
+  if xcode-select -p >/dev/null 2>&1 && command -v swiftc >/dev/null 2>&1; then return 0; fi
+  warn "$MODULE: needs Apple's Command Line Tools. Run: xcode-select --install"
+  return 1
+}
+need_macos() {
+  if [ "$(sw_vers -productVersion | cut -d. -f1)" -ge "$1" ]; then return 0; fi
+  warn "$MODULE: needs macOS $1 or newer."
+  return 1
+}
+source_sum() { cat "$@" | shasum -a 256 | cut -d ' ' -f 1; }
+# built BINARY SOURCE...
+built() {
+  local bin="$1"; shift
+  [ -x "$bin" ] && [ "$(cat "$bin.sum" 2>/dev/null)" = "$(source_sum "$@")" ]
+}
+# build_swift BINARY SOURCE...
+build_swift() {
+  local tmp bin="$1"; shift
+  if built "$bin" "$@"; then return 0; fi
+  tmp="$(mktemp -d)"
+  if ! swiftc -O -o "$tmp/out" "$@"; then
+    rm -rf "$tmp"; warn "$MODULE: the helper did not build."; return 1
+  fi
+  mkdir -p "$(dirname "$bin")"
+  mv -f "$tmp/out" "$bin"
+  source_sum "$@" > "$bin.sum"
+  rm -rf "$tmp"
+}
+
+xml_escape() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+
+# agent_stop LABEL, agent_start LABEL PLIST
+agent_stop() { launchctl bootout "gui/$(id -u)/$1" 2>/dev/null || true; }
+agent_start() {
+  local n
+  agent_stop "$1"
+  for n in 1 2 3 4 5; do   # the old one can take a moment to stop
+    if launchctl bootstrap "gui/$(id -u)" "$2" 2>/dev/null; then return 0; fi
+    sleep "$n"
+  done
+  warn "$MODULE: the helper will start the next time you log in."
 }
 
 warn_if_not_zsh() {

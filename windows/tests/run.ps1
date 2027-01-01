@@ -175,7 +175,7 @@ try {
     New-Fixture 'flags' 'bare'
     Test-That '-All leaves out full-screen and waveform-fix, has auto-allow with its warning' { (Invoke-Script 'install.ps1' -All -DryRun) -and $Out -notmatch 'waveform|full-screen' -and $Out -match 'chrome-auto-allow: would' -and $Out -match 'WARNING' }
     Test-That '-NoChromeAutoAllow leaves it out' { (Invoke-Script 'install.ps1' -All -NoChromeAutoAllow -DryRun) -and $Out -match 'chrome-bar-close: would' -and $Out -notmatch 'auto-allow|WARNING' }
-    Test-That 'echo-cancel says coming soon' { (Invoke-Script 'install.ps1' 'echo-cancel') -and $Out -match 'coming soon' }
+    Test-That 'echo-cancel says it is not available' { (Invoke-Script 'install.ps1' 'echo-cancel') -and $Out -match 'not available on Windows' }
     Test-That 'menu: installs what was picked' {
         $x = '3 5' | & $Shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Copy 'install.ps1') -DryRun | Out-String
         $x -match 'voice-auto-on: would' -and $x -match 'tasks-open: would' -and $x -notmatch 'terminal-look: would'

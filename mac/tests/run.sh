@@ -7,6 +7,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$T"' EXIT
 PASS=0; BAD=0
+PY="${HERMES_PYTHON:-python3}"   # the voice tests need numpy: point this at the Python of Hermes
 ok()  { if [ "$2" -eq 0 ]; then PASS=$((PASS + 1)); echo "ok   $1"; else BAD=$((BAD + 1)); echo "FAIL $1"; fi; }
 
 mkdir "$T/bin"
@@ -34,6 +35,7 @@ fresh() {
   if [ "$2" = rich ]; then
     mkdir -p "$HOME/Library/LaunchAgents" "$HOME/.hermes/desktop-plugins/expand-running-tasks"
     printf 'export A=1\n# no newline at the end' > "$HOME/.zshrc"; chmod 600 "$HOME/.zshrc"
+    printf '# my settings\nvoice:\n  auto_tts: true' > "$HOME/.hermes/config.yaml"
     echo '// mine' > "$HOME/.hermes/desktop-plugins/expand-running-tasks/plugin.js"
     /usr/bin/defaults write "$MATRIX_ENABLER_TERMINAL_DOMAIN" "Window Settings" '{Basic={name=Basic;}; "Hermes Cyberpunk"={name=Mine; columnCount=80;};}'
     /usr/bin/defaults write "$MATRIX_ENABLER_TERMINAL_DOMAIN" "Default Window Settings" Basic
@@ -48,7 +50,7 @@ fresh() {
   fi
 }
 
-MODS="terminal-look full-screen voice-auto-on tasks-open chrome-bar-close chrome-auto-allow auto-resume"
+MODS="terminal-look full-screen voice-auto-on echo-cancel tasks-open chrome-bar-close chrome-auto-allow auto-resume passwords-coded"
 if [ -n "${HERMES_SRC:-}" ]; then MODS="$MODS waveform-fix"; fi
 
 for kind in rich bare; do
@@ -162,6 +164,31 @@ printf '#!/bin/bash\nexit 2\n' > "$T/bin/xcode-select"; chmod +x "$T/bin/xcode-s
 ! "$ROOT/install.sh" --chrome-bar-close >/dev/null 2>&1; r=$?; snap after; same before after || r=1
 rm "$T/bin/xcode-select"; ok "chrome: stops cleanly without Command Line Tools" $r
 
+# echo-cancel: refuses what is not ours, cleans up when Hermes refuses, keeps later edits of config.yaml.
+cp "$ROOT/tests/fake-hermes" "$T/bin/hermes"
+fresh echo rich; VP="$HOME/.hermes/plugins/voice-endpoint"; snap before
+FAKE_HERMES_FAIL=1 "$ROOT/install.sh" --echo-cancel >/dev/null 2>&1; r=$?; snap after; [ $r -ne 0 ] && same before after; ok "echo-cancel: nothing is left when Hermes refuses" $?
+"$ROOT/install.sh" --echo-cancel >/dev/null; r=$?
+[ -x "$VP/vpmic" ] && grep -q 'enabled: voice-echo-guard' "$HOME/.hermes/config.yaml" || r=1
+echo 'later: 1' >> "$HOME/.hermes/config.yaml"
+"$ROOT/uninstall.sh" --echo-cancel >/dev/null || r=1
+grep -q 'later: 1' "$HOME/.hermes/config.yaml" && grep -q 'auto_tts: true' "$HOME/.hermes/config.yaml" && ! grep -q voice-e "$HOME/.hermes/config.yaml" && [ ! -e "$VP" ] || r=1
+ok "echo-cancel: later edits of config.yaml survive uninstall" $r
+mkdir -p "$VP"; echo mine > "$VP/plugin.yaml"; snap before
+! "$ROOT/install.sh" --echo-cancel >/dev/null 2>&1; r=$?; snap after; same before after || r=1; ok "echo-cancel: plugins of the same name are not touched" $r
+"$PY" "$ROOT/tests/voice_test.py" > "$T/out" 2>&1; r=$?; [ $r -eq 0 ] || cat "$T/out"
+ok "voice: $(grep -Eo 'Ran [0-9]+ tests|skipped.*' "$T/out" | tr '\n' ' ')" $r
+
+# passwords-coded: warns, and its text reader works. The pop-up itself needs a person and real windows.
+fresh passwords bare
+"$ROOT/install.sh" --passwords-coded > "$T/out"; r=$?
+grep -q 'WARNING: passwords-coded' "$T/out" && grep -q 'uninstall.sh --passwords-coded' "$T/out" || r=1; ok "passwords-coded: warns and says how to remove it" $r
+[ "$("$HOME/.matrix-enabler/passwords-coded/matrix-enabler-passwords" --reader-test)" = textReader=true ] && r=0 || r=1; ok "passwords-coded: the text reader works" $r
+"$ROOT/uninstall.sh" >/dev/null; [ ! -e "$HOME/.matrix-enabler/passwords-coded" ] && r=0 || r=1; ok "passwords-coded: nothing is left" $r
+# shellcheck disable=SC2016
+R="$ROOT" pty /bin/zsh -fc '/usr/bin/perl -e '"'"'for (split //, "10\nn\n") { ioctl(STDIN, 0x80017472, $_) }'"'"'; "$R/install.sh" --dry-run' > "$T/out"
+grep -q 'Continue?' "$T/out" && ! grep -q 'would build' "$T/out"; ok "passwords-coded: the menu asks first, and no means no" $?
+
 # auto-resume: its own tests, one job however often it is installed, and clean refusals.
 python3 "$ROOT/tests/auto_resume_test.py" > "$T/out" 2>&1; r=$?; [ $r -eq 0 ] || cat "$T/out"; ok "auto-resume: $(grep -Eo 'Ran [0-9]+ tests' "$T/out")" $r
 cp "$ROOT/tests/fake-hermes" "$T/bin/hermes"
@@ -219,12 +246,11 @@ fresh link rich; mv "$HOME/.zshrc" "$HOME/real"; ln -s real "$HOME/.zshrc"
 V="$(sed -n 's/^## v\([0-9.]*\).*/\1/p' "$ROOT/../CHANGELOG.md" | sed -n 1p)"
 [ -n "$V" ] && grep -q "^VERSION=\"$V\"" "$ROOT/lib/common.sh" && grep -q "^\$Version = '$V'" "$ROOT/../windows/lib/common.ps1"; ok "both installers carry the changelog version" $?
 
-# --all leaves out waveform-fix, echo-cancel is a placeholder, bad input fails.
+# --all leaves out the optional ones, bad input fails.
 fresh misc bare
-"$ROOT/install.sh" --all --dry-run > "$T/out" 2>&1; ! grep -Eq "waveform|auto-resume|full-screen" "$T/out"; ok "--all leaves out full-screen, waveform-fix and auto-resume" $?
+"$ROOT/install.sh" --all --dry-run > "$T/out" 2>&1; ! grep -Eq "waveform|auto-resume|full-screen|passwords-coded" "$T/out"; ok "--all leaves out full-screen, waveform-fix, auto-resume and passwords-coded" $?
 grep -q 'chrome-auto-allow: would' "$T/out" && grep -q WARNING "$T/out"; ok "--all has chrome-auto-allow, with its warning" $?
 "$ROOT/install.sh" --all --no-chrome-auto-allow --dry-run > "$T/out" 2>&1; grep -q 'chrome-bar-close: would' "$T/out" && ! grep -Eq 'chrome-auto-allow|WARNING' "$T/out"; ok "--no-chrome-auto-allow leaves it out" $?
-"$ROOT/install.sh" --echo-cancel | grep "coming soon" >/dev/null; ok "echo-cancel says coming soon" $?
 ! "$ROOT/install.sh" --nope >/dev/null 2>&1; ok "unknown option fails" $?
 rm "$T/bin/hermes"; rm -rf "$HOME/.hermes"
 ! "$ROOT/install.sh" --all >/dev/null 2>&1; ok "stops when Hermes is missing" $?

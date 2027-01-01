@@ -24,6 +24,12 @@ check_system
 
 # Without Apple's Command Line Tools, git would only open an install window.
 has_git() { xcode-select -p >/dev/null 2>&1 && command -v git >/dev/null 2>&1; }
+# Only the lines of our two plugins. They hold no words that were said. Microphone names are left out.
+voice_lines() {
+  local l
+  l="$(grep -Eh ' voice-(endpoint|echo-guard): ' "$HERMES_DIR/logs/agent.log" 2>/dev/null | grep -v 'now using' | tail -n 40 || true)"
+  echo "${l:-(none)}"
+}
 last_lines() { if [ -s "$1" ]; then tail -n "$2" "$1"; else echo "(none)"; fi; }
 
 # Names of this user, this Mac and the git identity. They are only read to remove them.
@@ -59,14 +65,17 @@ report_text() {
   echo "Hermes: $(hermes --version 2>/dev/null </dev/null || echo 'could not be read')"
   printf '\n== Modules ==\n'
   for m in $ALL_MODULES; do
-    if [ "$m" = echo-cancel ]; then echo "$m: coming soon"
-    elif installed "$m"; then echo "$m: installed"
+    if installed "$m"; then echo "$m: installed"
     else echo "$m: not installed"; fi
   done
   printf '\n== Tester notes ==\n'
   last_lines "$ME_HOME/tester-notes.txt" 200
   printf '\n== Chrome helper log, last 40 lines ==\n'
   last_lines "$ME_HOME/chrome/helper.log" 40
+  printf '\n== Passwords helper log, last 20 lines ==\n'
+  last_lines "$ME_HOME/passwords-coded/helper.log" 20
+  printf '\n== Voice plugin lines in the Hermes log, last 40 ==\n'
+  voice_lines
   printf '\n== Changes made to the scripts ==\n'
   fixes 2>&1 || true
   printf '\n== End of report ==\n'

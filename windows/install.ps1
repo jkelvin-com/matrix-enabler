@@ -22,7 +22,7 @@ With no module names you get a menu.
   terminal-look       green on black Windows Terminal profile that starts Hermes
   full-screen         optional: Windows Terminal opens in full screen
   voice-auto-on       hermes starts with voice mode on
-  echo-cancel         coming soon
+  echo-cancel         not available on Windows
   tasks-open          running tasks list opens by itself in the desktop app
   waveform-fix        optional: patches the Hermes app source
   chrome-bar-close    closes Chrome's "automated test software" bar

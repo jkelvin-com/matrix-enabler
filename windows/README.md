@@ -1,6 +1,6 @@
 # Matrix Enabler for Windows (beta)
 
-v3.6.9.3. On a Mac? Use the [Mac version](../mac/README.md).
+v3.6.9.4. On a Mac? Use the [Mac version](../mac/README.md).
 
 > **Beta. Untested on a real Windows PC.** It was written on a Mac and checked there with fake Windows folders. Expect rough edges, and please [help test it](FIX-WITH-AI.md).
 
@@ -36,7 +36,7 @@ This module is on by default: `-All` and the menu's default choice include it. I
 | 1 | `terminal-look` | Adds the Windows Terminal profile "Hermes Cyberpunk" and makes it the default. New windows open at 111 columns x 39 rows and run `hermes -c`, which continues your last chat. | no |
 | 2 | `full-screen` | Optional, off by default. Windows Terminal opens in full screen (its own `launchMode` setting). F11 leaves it. | no |
 | 3 | `voice-auto-on` | `hermes`, `hermes -c` and `hermes -r <chat>` start with voice mode on. Press Ctrl+B once, then talk. | no |
-| 4 | `echo-cancel` | **Coming soon.** Nothing is installed yet. | |
+| 4 | `echo-cancel` | **Not available on Windows.** It uses Apple's voice processing. Nothing is installed. | |
 | 5 | `tasks-open` | The desktop app opens its running tasks list by itself. | no |
 | 6 | `waveform-fix` | Optional, off by default. The waveform moves while you talk over a reply in the desktop app. | no |
 | 7 | `chrome-bar-close` | Closes Chrome's "Chrome is being controlled by automated test software" bar. | one small helper |
@@ -55,7 +55,7 @@ This module is on by default: `-All` and the menu's default choice include it. I
 - [FIX-WITH-AI.md](FIX-WITH-AI.md): a prompt for your own Claude or Hermes to run the installer and repair what breaks.
 - `.\report.ps1`: makes one plain text report with private things taken out and shows it to you. It sends nothing. You choose: open an email draft to [bug-matrix@jkelvin.com](mailto:bug-matrix@jkelvin.com), copy it, or open a [GitHub issue](https://github.com/jkelvin-com/matrix-enabler/issues) draft (issues are public). A long report is put on the clipboard for you to paste. You press send.
 
-`auto-resume` is in the Mac version only.
+`echo-cancel`, `auto-resume` and `passwords-coded` are in the Mac version only.
 
 ## Undo
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.6.9.4 (2027-01-01)
+
+- echo-cancel (Mac) is here, and in the default set. In terminal voice you can talk over a spoken reply without the reply cutting itself off, recording stops when you stop talking even in rain or a noisy room, listening stays open for 9 minutes, and it follows the microphone you pick in macOS. Needs macOS 14 and the Command Line Tools. Not available on Windows.
+- New optional Mac module passwords-coded: types the iCloud Passwords code into the pop-up in Chrome. Off by default. It gets past a check Apple makes on purpose, so read the warning first.
+- `report.sh` also shows the log of these two.
+- Windows: no change except the version number and the note about echo-cancel.
+
 ## v3.6.9.3 (2027-01-01)
 
 - chrome-auto-allow (Mac): with Stage Manager, the Allow box can be parked at the side, partly off the screen, where clicks do nothing. Chrome is now brought to the centre first, the position is read again, and then Allow is clicked. Run `./install.sh` again to get it. macOS may ask for the Accessibility permission again, because the helper is rebuilt.

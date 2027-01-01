@@ -1,0 +1,25 @@
+name: voice-endpoint
+label: Voice Endpoint
+kind: standalone
+version: "1.0.0"
+manifest_version: 2
+requires_hermes: ">=0.23.6"
+description: "Terminal voice only: end a recording when speech ends, not when the room gets quiet, and follow the current default microphone. Captures through Apple voice processing so macOS mic modes apply."
+author: Matrix Enabler (unofficial)
+config_schema:
+  adaptive_stop:
+    type: bool
+    default: true
+    label: End a recording when the local speech detector hears no more speech
+  stop_seconds:
+    type: float
+    default: 1.8
+    label: Seconds without speech before a recording ends (a changed voice.silence_duration wins)
+  follow_input:
+    type: bool
+    default: true
+    label: Use the current default microphone when it changes during a session
+  voice_isolation:
+    type: bool
+    default: true
+    label: Record through Apple voice processing, so the macOS mic mode applies

@@ -1,0 +1,21 @@
+name: voice-echo-guard
+label: Voice Echo Guard
+kind: standalone
+version: "1.0.0"
+manifest_version: 2
+requires_hermes: ">=0.23.6"
+description: "Terminal voice only: talk over spoken replies on speakers without the voice cutting itself off, and keep hands-free listening open longer when nobody talks."
+author: Matrix Enabler (unofficial)
+config_schema:
+  echo_guard:
+    type: bool
+    default: true
+    label: Remove the spoken reply from the microphone before deciding that you are talking
+  long_wait:
+    type: bool
+    default: true
+    label: Keep hands-free listening open when nobody talks
+  wait_minutes:
+    type: float
+    default: 9
+    label: Minutes of silence before hands-free listening closes

@@ -19,7 +19,7 @@ function Get-Tail([string]$Path, [int]$Lines) {
 }
 
 function Get-Status([string]$Name) {
-    if ($Name -eq 'echo-cancel') { return 'coming soon' }
+    if ($Name -eq 'echo-cancel') { return 'not available on Windows' }
     if (-not (Test-Installed $Name)) { return 'not installed' }
     try {
         $good = & {

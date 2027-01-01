@@ -1,3 +1,3 @@
-# echo-cancel (coming soon)
+# echo-cancel (Mac only)
 
-Nothing is installed for this slot yet.
+Nothing is installed on Windows. The Mac version uses Apple's own voice processing, so it cannot be copied over as it is.
