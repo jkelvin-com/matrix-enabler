@@ -200,14 +200,36 @@ try {
         }
         $ok -and $Out -match 'Nothing was sent'
     }
-    Test-That 'contact.psd1 holds no private contact' {
+    Test-That 'contact.psd1 holds only the public contacts' {
         $c = Import-PowerShellDataFile (Join-Path $Here 'contact.psd1')
-        $c.Issues -eq 'https://github.com/jkelvin-com/matrix-enabler/issues/new' -and $c.WhatsApp -match '^\d*$'
+        $c.Count -eq 2 -and $c.Email -ceq 'bug-matrix@jkelvin.com' -and $c.Issues -ceq 'https://github.com/jkelvin-com/matrix-enabler/issues/new'
     }
-    Test-That 'report: without a contact only copy and GitHub issues are offered' {
-        $x = 'yes', 'q' | & $Shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Copy 'report.ps1') | Out-String
-        $x -match '2\) Copy it and open a GitHub issue' -and $x -notmatch 'open WhatsApp|email draft' -and $x -match 'Nothing was sent\.\s*$'
+    # Answers the menu. The fake platform writes the link and the clipboard to files instead.
+    $choose = {
+        foreach ($f in 'opened', 'copied') { Remove-Item -LiteralPath (Join-Path $U $f) -ErrorAction SilentlyContinue }
+        $script:Out = $args | & $Shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Copy 'report.ps1') | Out-String
+        $script:Link, $script:Clip = foreach ($f in 'opened', 'copied') { $p = Join-Path $U $f; if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllText($p) } else { '' } }
     }
+    $mail = 'mailto:bug-matrix@jkelvin.com?subject=Matrix%20Enabler%20Windows%20bug%20report&body='
+    New-Fixture 'send' 'bare'; $env:PATH = $T   # no hermes and no git, so the report is short
+    Test-That 'report: nothing is opened or copied without a yes and a choice' {
+        & $choose 'no'; $a = $Link + $Clip; & $choose 'yes' 'q'
+        -not ($a + $Link + $Clip) -and $Out -match 'Nothing was sent\.\s*$'
+    }
+    Test-That 'report: a short one goes into the email draft' {
+        & $choose 'yes' '1'
+        $Link.StartsWith($mail) -and $Link.Length -le 2000 -and [Uri]::UnescapeDataString($Link.Substring($mail.Length)).Replace("`r`n", "`n") -ceq $Clip -and $Clip -match 'End of report' -and $Out -match 'Nothing was sent\.\s*$'
+    }
+    Write-File (Join-Path $U '.matrix-enabler/tester-notes.txt') ('it broke here. ' * 6000)
+    Test-That 'report: a long one is copied, and the draft says to paste it' {
+        & $choose 'yes' '1'
+        $Link.StartsWith($mail) -and $Link -match 'paste%20the%20report' -and $Link -notmatch 'broke' -and $Clip -match 'it broke here' -and $Out -match 'too long' -and $Out -match 'Ctrl\+V'
+    }
+    Test-That 'report: copy only opens nothing' { & $choose 'yes' '2'; -not $Link -and $Clip -match 'it broke here' }
+    Test-That 'report: the GitHub link never holds the report' { & $choose 'yes' '3'; $Link.StartsWith('https://github.com/jkelvin-com/matrix-enabler/issues/new?title=') -and $Link -notmatch 'broke' -and $Clip -match 'it broke here' }
+    Write-File (Join-Path $U 'no-mail-app') ''
+    Test-That 'report: without a mail app it gives the address' { & $choose 'yes' '1'; $Out -match 'email to bug-matrix@jkelvin\.com yourself' }
+    $env:PATH = $Saved['PATH']
 } finally {
     foreach ($n in $Saved.Keys) { [Environment]::SetEnvironmentVariable($n, $Saved[$n]) }
     if (Test-Path -LiteralPath $T) { Remove-Item -LiteralPath $T -Recurse -Force }

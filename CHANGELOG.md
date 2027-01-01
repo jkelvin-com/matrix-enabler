@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.6.9.1 (2027-01-01)
+
+- Bug reports go by email to bug-matrix@jkelvin.com. `report.ps1` shows the report with private things taken out, then offers an email draft, a plain text copy or a GitHub issue draft. Nothing is sent by itself.
+- New for Mac: `report.sh` does the same.
+
 ## v3.6.9 (2027-01-01)
 
 Two versions in one repo, and a new version number. This entry also covers the earlier 1.0.0 and 1.1.0.

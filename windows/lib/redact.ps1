@@ -1,4 +1,5 @@
 # Takes private things out of a report. When in doubt it takes out too much.
+# mac/lib/redact.pl has the same rules, so change both.
 
 # Names of this user, this PC and the git identity. Get-PrivateWords only reads them, to remove them.
 function Get-PrivateWords {

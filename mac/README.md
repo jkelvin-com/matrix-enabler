@@ -1,6 +1,6 @@
 # Matrix Enabler for Mac
 
-v3.6.9. On Windows? Use the [Windows version](../windows/README.md) (beta).
+v3.6.9.1. On Windows? Use the [Windows version](../windows/README.md) (beta).
 
 A green on black, voice first setup for [Hermes Agent](https://github.com/NousResearch/hermes-agent) on macOS. Take all of it or only the parts you like.
 
@@ -63,6 +63,12 @@ This module is on by default: `--all` and the menu's default choice include it. 
   - The new run is told to check what is done first and never repeat messages, posts, payments or pushes. That is an instruction to a model, not a lock, so keep risky jobs out: put a part of the job's name in `~/.hermes/auto-resume/skip.txt`.
   - It is silent by default. For one short line when it continues or gives up on something: `MATRIX_ENABLER_NOTIFY=telegram:<your chat id> ./install.sh --auto-resume`
   - Look without changing anything: `python3 ~/.hermes/scripts/auto_resume.py --dry-run`. The Hermes gateway must be running.
+
+## Report a bug
+
+`./report.sh` makes one plain text report with private things taken out and shows it to you. It sends nothing. You choose: open an email draft to [bug-matrix@jkelvin.com](mailto:bug-matrix@jkelvin.com), copy it, or open a [GitHub issue](https://github.com/jkelvin-com/matrix-enabler/issues) draft (issues are public). A long report is put on the clipboard for you to paste. You press send.
+
+Want to add a remark? Write it in `~/.matrix-enabler/tester-notes.txt` first.
 
 ## Undo
 

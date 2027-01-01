@@ -81,7 +81,12 @@ function Get-ReportText {
     ) -join "`n"
 }
 
-function Open-Link([string]$Url) { Start-Process $Url }
+# A mailto link with the whole report in it, or nothing if that gets too long: Windows and mail apps cut long links.
+function Get-MailLink([string]$To, [string]$Title, [string]$Text) {
+    if ($Text.Length -gt 2000) { return }
+    $link = "mailto:${To}?subject=$([Uri]::EscapeDataString($Title))&body=$([Uri]::EscapeDataString($Text.Replace("`n", "`r`n")))"
+    if ($link.Length -le 2000) { $link }
+}
 
 $words = Get-PrivateWords
 $report = Protect-Text (Get-ReportText) $words
@@ -99,25 +104,32 @@ if ((Read-Host 'Please read all of it. If something private is left, stop here. 
     Write-Host 'Stopped. Nothing was sent.'; exit 0
 }
 $contact = Import-PowerShellDataFile -LiteralPath (Join-Path $Root 'contact.psd1')
-# WhatsApp and email are offered only when contact.psd1 has an address for them.
-$choices = @('1', '2')
 Write-Host ''
-Write-Host '  1) Copy the report as plain text'
-Write-Host '  2) Copy it and open a GitHub issue draft (issues are public)'
-if ($contact.WhatsApp) { $choices += '3'; Write-Host '  3) Copy it and open WhatsApp' }
-if ($contact.Email) { $choices += '4'; Write-Host '  4) Copy it and open an email draft' }
+Write-Host "  1) Open an email draft to $($contact.Email)"
+Write-Host '  2) Copy the report as plain text'
+Write-Host '  3) Open a GitHub issue draft (issues are public)'
 Write-Host '  q) Nothing'
 Write-Host ''
-Write-Host 'The page or draft opens almost empty. You paste the report (Ctrl+V) and you press send.'
+Write-Host 'A draft is only a draft: you read it and you press send.'
 $pick = Read-Host 'Choice'
-if ($pick -notin $choices) { Write-Host 'Nothing was sent.'; exit 0 }
-Set-Clipboard -Value $report
+if ($pick -notin '1', '2', '3') { Write-Host 'Nothing was sent.'; exit 0 }
+Set-CopiedText $report
 Write-Host 'The report is on the clipboard.'
-# The report itself is never put in a link: links end up in browser history, and long ones get cut.
-$title = [Uri]::EscapeDataString('Matrix Enabler Windows test report')
-$hint = [Uri]::EscapeDataString("Matrix Enabler Windows test report:`n`n(paste the report here with Ctrl+V)")
-switch ($pick) {
-    '2' { Open-Link "$($contact.Issues)?title=$title&body=$hint" }
-    '3' { Open-Link "https://wa.me/$($contact.WhatsApp)?text=$hint" }
-    '4' { Open-Link "mailto:$($contact.Email)?subject=$title&body=$hint" }
+$title = 'Matrix Enabler Windows bug report'
+$hint = "${title}:`n`n(paste the report here with Ctrl+V)"
+$link = $null
+if ($pick -eq '1') {
+    $link = Get-MailLink $contact.Email $title $report
+    if (-not $link) {
+        Write-Host 'It is too long to put in the draft by itself. Paste it into the email with Ctrl+V.' -ForegroundColor Yellow
+        $link = Get-MailLink $contact.Email $title $hint
+    }
+} elseif ($pick -eq '3') {
+    # Never the report itself in a web link: those end up in browser history.
+    Write-Host 'Paste it into the issue with Ctrl+V.'
+    $link = "$($contact.Issues)?title=$([Uri]::EscapeDataString($title))&body=$([Uri]::EscapeDataString($hint))"
 }
+if ($link) {
+    try { Open-Link $link } catch { Write-Host "No draft could be opened. Paste the report into an email to $($contact.Email) yourself." -ForegroundColor Yellow }
+}
+Write-Host 'Nothing was sent.'

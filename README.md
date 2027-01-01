@@ -6,8 +6,8 @@ A green on black, voice first setup for [Hermes Agent](https://github.com/NousRe
 
 | | Status | Start here |
 |---|---|---|
-| **Mac** | v3.6.9 | **[Mac guide](mac/README.md)** |
-| **Windows** | v3.6.9 beta, never run on a real Windows PC | **[Windows guide](windows/README.md)**, or [test it with your own AI](windows/FIX-WITH-AI.md) |
+| **Mac** | v3.6.9.1 | **[Mac guide](mac/README.md)** |
+| **Windows** | v3.6.9.1 beta, never run on a real Windows PC | **[Windows guide](windows/README.md)**, or [test it with your own AI](windows/FIX-WITH-AI.md) |
 
 Hermes Agent must be installed first. These commands only show what would change:
 
@@ -45,6 +45,10 @@ Then run `./install.sh` or `.\install.ps1` to pick from a menu.
 - **echo-cancel**: coming soon
 
 Files are backed up before they are changed, and the uninstaller puts your old settings back. Changes: [CHANGELOG](CHANGELOG.md).
+
+## Found a bug?
+
+Run `./report.sh` in the `mac` folder, or `.\report.ps1` in the `windows` folder. It shows you a report with private things taken out, then opens an email draft to [bug-matrix@jkelvin.com](mailto:bug-matrix@jkelvin.com) if you choose that. Nothing is sent by itself.
 
 Unofficial community add-on. Not made by Nous Research, and unrelated to the Matrix chat protocol.
 

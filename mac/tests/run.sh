@@ -145,6 +145,44 @@ MATRIX_ENABLER_NOTIFY=telegram:123 "$ROOT/install.sh" --auto-resume > "$T/out"; 
 "$ROOT/uninstall.sh" >/dev/null; mkdir -p "$HOME/.hermes/scripts"; echo mine > "$HOME/.hermes/scripts/auto_resume.py"; snap before
 ! "$ROOT/install.sh" --auto-resume >/dev/null 2>&1; r=$?; snap after; same before after || r=1; ok "auto-resume: a script of the same name is not touched" $r
 
+# Report, on a copy. The stand-ins for open and pbcopy write to files, so no draft opens.
+mkdir -p "$T/repo"; cp -Rp "$ROOT" "$T/repo/mac"; REPORT="$T/repo/mac/report.sh"
+# shellcheck disable=SC2016
+printf '#!/bin/bash\n[ ! -e "%s/no-mail-app" ] || exit 1\nprintf "%%s" "$1" > "%s/opened"\n' "$T" "$T" > "$T/bin/open"
+printf '#!/bin/bash\ncat > "%s/copied"\n' "$T" > "$T/bin/pbcopy"
+chmod +x "$T/bin/open" "$T/bin/pbcopy"
+choose() { rm -f "$T/opened" "$T/copied"; printf '%s\n' "$@" | "$REPORT" > "$T/out" 2>&1; }
+MAIL='mailto:bug-matrix@jkelvin.com?subject=Matrix%20Enabler%20Mac%20bug%20report&body='
+fresh report bare
+choose no; r=$?; [ ! -e "$T/opened" ] && [ ! -e "$T/copied" ] || r=1
+choose yes q || r=1; [ ! -e "$T/opened" ] && [ ! -e "$T/copied" ] || r=1; ok "report: nothing is opened or copied without a yes and a choice" $r
+choose yes 1; r=$?
+case "$(cat "$T/opened")" in "$MAIL"*) ;; *) r=1 ;; esac
+[ "$(wc -c < "$T/opened")" -le 2000 ] || r=1
+sed 's/.*&body=//' "$T/opened" | perl -pe 's/%([0-9A-F]{2})/chr hex $1/ge' | tr -d '\r' > "$T/body"
+[ "$(cat "$T/body")" = "$(cat "$T/copied")" ] && grep -q 'End of report' "$T/copied" && tail -n 1 "$T/out" | grep -q 'Nothing was sent' || r=1
+ok "report: a short one goes into the email draft" $r
+perl -e 'print "it broke here. " x 6000' > "$HOME/.matrix-enabler/tester-notes.txt"
+choose yes 1; r=$?
+case "$(cat "$T/opened")" in "$MAIL"*paste%20the%20report*) ;; *) r=1 ;; esac
+grep -q 'it broke here' "$T/copied" && ! grep -q broke "$T/opened" && grep -q 'too long.*Cmd+V' "$T/out" || r=1
+ok "report: a long one is copied, and the draft says to paste it" $r
+choose yes 2; r=$?; [ ! -e "$T/opened" ] && grep -q 'it broke here' "$T/copied" || r=1; ok "report: copy only opens nothing" $r
+choose yes 3; r=$?; grep -q '^https://github.com/jkelvin-com/matrix-enabler/issues/new?title=' "$T/opened" && ! grep -q broke "$T/opened" || r=1; ok "report: the GitHub link never holds the report" $r
+: > "$T/no-mail-app"; choose yes 1; r=$?; grep -q 'email to bug-matrix@jkelvin.com yourself' "$T/out" || r=1; rm "$T/no-mail-app"; ok "report: without a mail app it gives the address" $r
+git -C "$T/repo" init -q; git -C "$T/repo" add -A; git -C "$T/repo" -c user.name=t -c user.email=t -c commit.gpgsign=false commit -qm t
+echo '# fixed-by-tester' >> "$T/repo/mac/uninstall.sh"
+HEX=a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4; AT=@; U=Users
+printf '%s\n' "/$U/ztest/z" "zoe.t${AT}example.com" "sk-""ant-abc123DEF456ghi789" "ghp""_abcdefghij0123456789" 'OPENAI_API_KEY=hunter2hunter' '"password": "open sesame"' \
+  'Authorization: Bearer abc.defghijk' "id $HEX" 'on ZOE-LAPTOP as zoetester' 'call +60 12-345 6789' "https://bob:pw12${AT}host/a?token=qq77" 'at 192.168.1.23' > "$HOME/.matrix-enabler/tester-notes.txt"
+USER=zoetester LOGNAME=ZOE-LAPTOP "$REPORT" --no-menu > "$T/out" 2>&1; r=$?
+for leak in Zoe ztest example.com abc123DEF ghp_ hunter2 sesame abc.def "$HEX" LAPTOP '345 6789' pw12 qq77 192.168.1; do
+  if grep -qiF -- "$leak" "$T/out" "$HOME/.matrix-enabler/report.txt"; then echo "leaked: $leak"; r=1; fi
+done
+for want in 'macOS: ' 'full-screen: not installed' '+# fixed-by-tester' 'End of report' 'Nothing was sent'; do grep -qF -- "$want" "$T/out" || { echo "missing: $want"; r=1; }; done
+ok "report: redacted, complete, shows changes" $r
+grep -q "Email  = 'bug-matrix@jkelvin.com'" "$ROOT/../windows/contact.psd1"; ok "report: both versions use the same address" $?
+
 # An existing hermes alias, and a linked .zshrc.
 fresh alias rich; echo 'alias hermes=foo' > "$HOME/.zshrc"; snap before
 "$ROOT/install.sh" --voice-auto-on >/dev/null 2>&1; snap after; same before after; ok "own hermes alias: skipped" $?

@@ -12,7 +12,7 @@ For testers. This Windows version has never run on a real Windows PC, so somethi
    No git? Download the [ZIP](https://github.com/jkelvin-com/matrix-enabler/archive/refs/heads/main.zip), unzip it, and open `matrix-enabler-main\windows`.
 2. Open your AI helper in that `windows` folder.
 3. Copy everything in the box below and give it to your helper.
-4. At the end, run `.\report.ps1` yourself. Read the report, then choose how to share it. Nothing is sent without you.
+4. At the end, run `.\report.ps1` yourself. Read the report, then choose: an email draft to bug-matrix@jkelvin.com, a plain text copy, or a GitHub issue draft (public). If the report is too long for the draft, it is on the clipboard: paste it with Ctrl+V. Nothing is sent until you press send.
 
 ```text
 You are testing "Matrix Enabler for Windows" on my PC. You are in its "windows" folder.
@@ -34,7 +34,7 @@ RULES
   everything back, low CPU.
 - Make the smallest fix that works. Do not weaken a test or a check to make it pass. If a module cannot work
   on Windows, say so instead of faking it.
-- Do not commit, push, open an issue, or send anything to anyone. Do not choose in the report.ps1 menu for me.
+- Do not commit, push, open an issue, email, or send anything to anyone. Do not choose in the report.ps1 menu for me.
 - Never put passwords, keys, tokens, names, emails or chat texts in the notes or the scripts.
 
 STEPS
@@ -63,5 +63,6 @@ STEPS
    "does not work", what you saw, what you changed and why, and what you could not check.
 8. Run: powershell -NoProfile -ExecutionPolicy Bypass -File report.ps1 -NoMenu
    Read the report. If anything private is still in it, tell me and fix lib\redact.ps1.
-9. Tell me the result in a few lines, and ask me to run .\report.ps1 myself to review and share it.
+9. Tell me the result in a few lines, and ask me to run .\report.ps1 myself to review it and
+   email it to bug-matrix@jkelvin.com.
 ```

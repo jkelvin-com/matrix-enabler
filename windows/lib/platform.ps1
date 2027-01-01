@@ -24,6 +24,9 @@ function Get-ChromeText {
     'not found'
 }
 
+function Open-Link([string]$Url) { Start-Process $Url }
+function Set-CopiedText([string]$Text) { Set-Clipboard -Value $Text }
+
 # Starting at sign-in: one value under the current user's Run key. No administrator rights needed.
 function Get-Startup { (Get-ItemProperty $RunKey -ErrorAction SilentlyContinue).$RunName }
 function Set-Startup([string]$Command) {
