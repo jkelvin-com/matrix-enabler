@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.6.9.6 (2027-01-03)
+
+- Road mode (Mac, part of echo-cancel) has its own switch: `./install.sh --road-mode` and `./install.sh --no-road-mode`. It is for voice in a car: road, tyre, wind and rain noise no longer cut a spoken reply, your voice still does. Off by default.
+- Road mode passed its first real drive, one drive in one car. Songs and other people can still cut a reply, and one short word is often missed. What was tested and what was not is in the [Mac guide](mac/README.md#road-mode).
+- The voice code itself is the same as in v3.6.9.5.
+- Windows: road mode is not included, because echo-cancel is Mac only. No change except the version number and that note.
+
 ## v3.6.9.5 (2027-01-02)
 
 - New optional Mac module mac-alarm: the Mac rings a low bell and calls you out loud until you press Space. Three levels: wake, attention and warning. Full volume only while it sounds, then your old volume and mute come back. It does not ring in a call. `event` sets a wake alarm 2 hours before something and a second one 1 hour before.

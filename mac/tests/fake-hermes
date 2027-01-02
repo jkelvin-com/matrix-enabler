@@ -16,7 +16,7 @@ if args[:1] == ["plugins"]:
             sys.exit("no such plugin")
         text += ("" if not text or text.endswith("\n") else "\n") + line
     else:
-        text = text.replace(line, "")
+        text = "".join(l for l in text.replace(line, "").splitlines(True) if not l.startswith("# set: plugins.entries.%s." % name))
     with open(conf, "w") as f:
         f.write(text)
     sys.exit()

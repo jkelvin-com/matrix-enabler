@@ -183,6 +183,21 @@ grep -q 'later: 1' "$HOME/.hermes/config.yaml" && grep -q 'auto_tts: true' "$HOM
 ok "echo-cancel: later edits of config.yaml survive uninstall" $r
 mkdir -p "$VP"; echo mine > "$VP/plugin.yaml"; snap before
 ! "$ROOT/install.sh" --echo-cancel >/dev/null 2>&1; r=$?; snap after; same before after || r=1; ok "echo-cancel: plugins of the same name are not touched" $r
+
+# Road mode: a setting of echo-cancel that only its own two flags touch.
+CFG() { cat "$HOME/.hermes/config.yaml" 2>/dev/null; }
+ON='# set: plugins.entries.voice-echo-guard.settings.road_mode=true'
+fresh road rich; snap before
+"$ROOT/install.sh" --no-road-mode > "$T/out"; r=$?; snap after; same before after && grep -q 'not installed' "$T/out" || r=1; ok "road mode: nothing to switch off without echo-cancel" $r
+"$ROOT/install.sh" --road-mode --dry-run > "$T/out"; r=$?; snap after; same before after && grep -q 'would switch road mode on' "$T/out" || r=1; ok "road mode: dry run changes nothing" $r
+"$ROOT/install.sh" --echo-cancel >/dev/null; r=$?; snap plain; ! CFG | grep -q road_mode || r=1; ok "road mode: off unless asked for" $r
+"$ROOT/install.sh" --road-mode > "$T/out"; r=$?; CFG | grep -qxF "$ON" && grep -q 'road mode is on' "$T/out" || r=1; snap on; ok "road mode: switches on over an installed echo-cancel" $r
+"$ROOT/install.sh" --road-mode >/dev/null; r=$?; "$ROOT/install.sh" --echo-cancel >/dev/null || r=1; snap after; same on after || r=1; ok "road mode: a second run or an update keeps it on" $r
+"$ROOT/install.sh" --no-road-mode >/dev/null; r=$?; snap after; same plain after || r=1; ok "road mode: off again leaves no trace" $r
+"$ROOT/install.sh" --road-mode >/dev/null; r=$?; "$ROOT/uninstall.sh" >/dev/null || r=1; snap after; same before after || r=1; ok "road mode: uninstall restores everything" $r
+"$ROOT/install.sh" --road-mode >/dev/null; r=$?; CFG | grep -qxF "$ON" && [ -e "$HOME/.hermes/plugins/voice-echo-guard/plugin.yaml" ] || r=1; ok "road mode: installs echo-cancel when it is missing" $r
+echo 'later: 1' >> "$HOME/.hermes/config.yaml"; "$ROOT/uninstall.sh" --echo-cancel >/dev/null || r=1
+[ "$(CFG)" = "$(printf '# my settings\nvoice:\n  auto_tts: true\nlater: 1')" ] || r=1; ok "road mode: later edits of config.yaml survive uninstall" $r
 "$PY" "$ROOT/tests/voice_test.py" > "$T/out" 2>&1; r=$?; [ $r -eq 0 ] || cat "$T/out"
 ok "voice: $(grep -Eo 'Ran [0-9]+ tests|skipped.*' "$T/out" | tr '\n' ' ')" $r
 

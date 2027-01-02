@@ -1,6 +1,6 @@
 # Matrix Enabler for Mac
 
-v3.6.9.5. On Windows? Use the [Windows version](../windows/README.md) (beta).
+v3.6.9.6. On Windows? Use the [Windows version](../windows/README.md) (beta).
 
 A green on black, voice first setup for [Hermes Agent](https://github.com/NousResearch/hermes-agent) on macOS. Take all of it or only the parts you like.
 
@@ -20,6 +20,8 @@ cd matrix-enabler/mac
 
 Or name modules: `./install.sh --terminal-look --voice-auto-on`
 
+For voice in a car: `./install.sh --road-mode`, see [Road mode](#road-mode).
+
 ### Warning about chrome-auto-allow
 
 This module is on by default: `--all` and the menu's default choice include it. It removes Chrome's safety question. **Any program on your Mac could then control Chrome and the accounts signed in to it.** Keep it only if you accept that.
@@ -37,6 +39,26 @@ This module is off unless you ask for it by name, and the menu asks you again. A
 ./install.sh --passwords-coded     # turn it on
 ./uninstall.sh --passwords-coded   # turn it off
 ```
+
+## Road mode
+
+A setting of `echo-cancel` for talking with Hermes in a car. Off by default.
+
+On the road, tyres, wind, rain and water can sound loud enough to count as you talking, and the spoken reply is cut off. With road mode, only a sound whose pitch moves the way a voice does can cut it. So the noise passes, and you can still talk over the reply.
+
+```bash
+./install.sh --road-mode      # on, and it adds echo-cancel when that is not there yet
+./install.sh --no-road-mode   # off again
+```
+
+Without the installer: `hermes config set plugins.entries.voice-echo-guard.settings.road_mode true` (or `false`).
+
+- **Tested:** one real drive in one car, on 3 January 2027. Road noise did not cut a long story, talking over it did, and the recording ended by itself when the talking stopped. Before that, offline with made-up road noise and computer voices. The two install switches were tested with the real `hermes` command in a throwaway home folder, not on the drive.
+- **Not tested:** other cars and other microphones.
+- **Songs and other people can still cut a reply**, because their pitch moves like a voice. It is not made for a cafe.
+- **One short word, such as "stop", is often missed.** Say a few words.
+- Only for voice in the Mac's terminal (`hermes`, then `/voice on`). Not for the desktop app, the phone or iPad app, or Windows.
+- Start the voice before you drive off. While you drive, keep your hands off the Mac and the phone, and your eyes on the road.
 
 ## Modules
 
@@ -69,7 +91,7 @@ This module is off unless you ask for it by name, and the menu asks you again. A
   - Recording ends after 1.8 seconds without speech. If you changed `voice.silence_duration` in Hermes, yours is used. This needs the speech detector that comes with Hermes' own on-device speech recognition. Without it, Hermes' normal silence check stays.
   - Listening stays open for 9 minutes when nobody talks, and it follows the microphone you pick in macOS, even in the middle of a sentence. To keep it open until you end it yourself: `hermes config set plugins.entries.voice-echo-guard.settings.wait_minutes 0`. The microphone is then on all that time.
   - One sentence no longer comes in twice: the normal recorder and the talk-over listener take turns on the microphone. If that ever gets in the way: `hermes config set plugins.entries.voice-echo-guard.settings.one_listener false`.
-  - **Road mode, off by default and not tested on the road.** In a car, water, tyres and wind can cut a reply. With road mode only something that sounds like a voice does. One short word is then often missed, so say a few. Passengers and songs may still count as a voice. `hermes config set plugins.entries.voice-echo-guard.settings.road_mode true`
+  - For voice in a car, see [Road mode](#road-mode). Off by default.
   - Settings, for example: `hermes config set plugins.entries.voice-endpoint.settings.voice_isolation false`. Others: `stop_seconds`, `adaptive_stop` and `follow_input` there, and `echo_guard` and `long_wait` under `voice-echo-guard`.
   - Tested by talking over replies on a Mac's own speakers at full volume. Other speakers, other languages and other Hermes versions are less tested. If a Hermes update changes the voice code, the plugins step aside, and Hermes' log says so.
   - To end voice by saying a word, no module is needed: Hermes ends it when you say just "stop". Change the words in `voice.stop_phrases`.
@@ -136,7 +158,7 @@ Everything on one Apple silicon Mac with macOS 27.3. "Used for real" was done wi
 | | Used for real | Only offline | Not tested |
 |---|---|---|---|
 | `mac-alarm` | the bell, the voice, full volume and back, Space, stop, waiting while you talk with Hermes | `event`, not ringing in a call, recovery after a crash | messages when it rings, Macs without built-in speakers |
-| `echo-cancel` | talking over replies at full volume | no double turns, no limit on waiting | road mode in a real car |
+| `echo-cancel` | talking over replies at full volume; road mode on one drive in one car | no double turns, no limit on waiting | road mode in other cars |
 | `eleven-voice` | the louder setting and the split Chinese replies, in the private script this comes from | this script, against a stand-in | this script with the real ElevenLabs |
 | `auto-handoff` | | the whole change, in a separate Hermes with a stand-in model | a real conversation |
 | `subagent-names` | | the names | |
