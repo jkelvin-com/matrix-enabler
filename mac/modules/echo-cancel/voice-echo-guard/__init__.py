@@ -2,8 +2,9 @@
 
 echo_guard: replaces ``speech.voice.mode.full_duplex_listen`` for the CLI's talk-over listener with one
 that subtracts the clip being played (see echo_core.py). long_wait: silent, uninterrupted listening for
-``wait_minutes`` (0: no limit) instead of three 15 s takes. road_mode (off): in a car, only a sound with a moving pitch
-counts as talking over, so water, tyres and wind do not cut the reply. one_listener: the normal recorder and the
+``wait_minutes`` (0: no limit) instead of three 15 s takes. hermes_voice_isolation (on; its first name road_mode still
+works): only a sound with a moving pitch counts as talking over, so water, tyres and wind do not cut the reply. It is
+neither Apple's Voice Isolation microphone mode nor voice_isolation of the voice-endpoint plugin. one_listener: the normal recorder and the
 talk-over listener never hold the microphone together. Nothing in the Hermes source is edited: functions are
 wrapped at load, only when they look as expected, and any error hands over to the stock code.
 Settings are read live: ``hermes config set plugins.entries.voice-echo-guard.settings.<key> <value>``.
@@ -22,11 +23,17 @@ from collections import deque
 log = logging.getLogger("voice-echo-guard")
 _MARK = "_voice_echo_guard"
 ISOLATED_BAR = 350.0     # voice isolation leaves near zero between words, and lifts soft speech
-ROAD_MS, ROAD_ROLL_MS = 600, 600     # road_mode: the stretch looked at, and extra audio kept from before it
-ROAD_SHARE = 0.45        # of that stretch must be loud: words have gaps, and the pitch test does the rest
+VOICE_MS, VOICE_ROLL_MS = 600, 600   # hermes_voice_isolation: the stretch looked at, and extra audio from before it
+VOICE_SHARE = 0.45       # of that stretch must be loud: words have gaps, and the pitch test does the rest
 LEAK = 1.3               # when the reply still leaks through, a person must be this much louder than it
 _CLI = "hermes_cli.cli_voice_mixin"
 _get = lambda key, default: default      # replaced in register()
+
+
+def _voices_only() -> bool:
+    """Hermes voice isolation: on, unless it is false under its name or under its first name, road_mode."""
+    return bool(_get("hermes_voice_isolation", True) and _get("road_mode", True))
+
 
 _lock = threading.Lock()
 _clips: deque = deque(maxlen=8)          # recent playbacks: {t0, t1, pcm}
@@ -90,9 +97,9 @@ def _listen(mode, should_stop, is_playing, on_trigger, multiplier, sustained_ms,
     """Same contract as the stock listener. Raises _Failed only before on_trigger was called."""
     from . import echo_core as ec
     sd, np = mode._import_audio()
-    road = _get("road_mode", False)
-    if road:
-        pre_roll_ms += ROAD_ROLL_MS
+    voices = _voices_only()
+    if voices:
+        pre_roll_ms += VOICE_ROLL_MS
     device = mode._input_device()
     rate = mode._default_input_samplerate(sd, device)
     block = int(rate * 0.03)
@@ -150,7 +157,7 @@ def _listen(mode, should_stop, is_playing, on_trigger, multiplier, sustained_ms,
                     phase = "playback" if talking else None
                 elif state == "locating":
                     phase = None                         # under a second; resolves to locked or lost
-                if phase is None or (road and not ec.voiced(guard.out[-ec.EchoCheck.LOOK:])):
+                if phase is None or (voices and not ec.voiced(guard.out[-ec.EchoCheck.LOOK:])):
                     continue
                 log.info("talk-over: state=%s phase=%s level=%.0f floor=%.0f", state, phase, level, floor)
                 fired = True
@@ -189,9 +196,9 @@ def _listen_isolated(mode, stream, rate, should_stop, is_playing, on_trigger, su
     reply, that voice is compared with the clip being played. Raises _Failed only before on_trigger."""
     from . import echo_core as ec
     _, np = mode._import_audio()
-    road, noise, share = _get("road_mode", False), False, 0.8
-    if road:
-        sustained_ms, pre_roll_ms, share = max(sustained_ms, ROAD_MS), pre_roll_ms + ROAD_ROLL_MS, ROAD_SHARE
+    voices, noise, share = _voices_only(), False, 0.8
+    if voices:
+        sustained_ms, pre_roll_ms, share = max(sustained_ms, VOICE_MS), pre_roll_ms + VOICE_ROLL_MS, VOICE_SHARE
     block = int(rate * 0.03)
     need = max(1, sustained_ms // 30)
     check, dec = ec.EchoCheck(), ec.Decimator(rate)
@@ -231,10 +238,10 @@ def _listen_isolated(mode, stream, rate, should_stop, is_playing, on_trigger, su
                     continue
                 if not above[-1]:
                     continue
-                if road and not ec.voiced(check.heard, bar):
+                if voices and not ec.voiced(check.heard, bar):
                     if not noise:
                         noise = True
-                        log.info("road noise, no voice yet: level=%.0f bar=%.0f", level, bar)
+                        log.info("noise, no voice in it yet: level=%.0f bar=%.0f", level, bar)
                     continue
                 if any(c["pcm"] is None and not c.get("bad") for c in clips):
                     continue                              # decoded within a moment

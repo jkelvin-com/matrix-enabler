@@ -17,10 +17,10 @@ With no module flags you get a menu.
   --voice-auto-on   hermes starts with voice mode on
   --echo-cancel     talk over spoken replies without them cutting themselves off,
                     and stop listening when you stop talking
-  --road-mode       echo-cancel with road mode on, for voice in a car: road, tyre,
-                    wind and rain noise no longer cut a spoken reply. Off unless
-                    you ask for it.
-  --no-road-mode    switches road mode off again
+  --no-hermes-voice-isolation  switches off Hermes voice isolation, the part of
+                    echo-cancel that lets only a voice cut a spoken reply, not
+                    road, wind or rain noise. It is on by default.
+  --hermes-voice-isolation     switches it on again
   --tasks-open      running tasks list opens by itself in the desktop app
   --waveform-fix    optional: patches the Hermes app source
   --chrome-bar-close    closes Chrome's "automated test software" bar
@@ -86,7 +86,7 @@ menu() {
 }
 
 CHOSEN=""
-ROAD=""
+ISOLATION=""
 NO_ALLOW=0
 FAILED=0
 while [ $# -gt 0 ]; do
@@ -94,8 +94,8 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY=1 ;;
     --all) CHOSEN="$CHOSEN $DEFAULT_MODULES" ;;
     --no-chrome-auto-allow) NO_ALLOW=1 ;;
-    --road-mode) ROAD=on; CHOSEN="$CHOSEN echo-cancel" ;;
-    --no-road-mode) ROAD=off ;;
+    --hermes-voice-isolation|--road-mode) ISOLATION=on; CHOSEN="$CHOSEN echo-cancel" ;;   # road-mode: its first name
+    --no-hermes-voice-isolation|--no-road-mode) ISOLATION=off ;;
     -h|--help) usage; exit 0 ;;
     --*) is_module "${1#--}" || { usage >&2; die "unknown option $1"; }
          CHOSEN="$CHOSEN ${1#--}" ;;
@@ -106,9 +106,9 @@ done
 
 check_system
 check_hermes
-if [ "$ROAD" = off ]; then
+if [ "$ISOLATION" = off ]; then
   if installed echo-cancel; then CHOSEN="$CHOSEN echo-cancel"
-  elif [ -z "$CHOSEN" ]; then say "echo-cancel is not installed, so there is no road mode to switch off."; exit 0; fi
+  elif [ -z "$CHOSEN" ]; then say "echo-cancel is not installed, so there is no Hermes voice isolation to switch off."; exit 0; fi
 fi
 if [ -z "$CHOSEN" ]; then
   [ -t 0 ] || { usage >&2; die "no modules chosen."; }

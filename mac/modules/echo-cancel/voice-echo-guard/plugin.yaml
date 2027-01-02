@@ -1,7 +1,7 @@
 name: voice-echo-guard
 label: Voice Echo Guard
 kind: standalone
-version: "1.1.1"
+version: "1.2.0"
 manifest_version: 2
 requires_hermes: ">=0.23.6"
 description: "Terminal voice only: talk over spoken replies on speakers without the voice cutting itself off, and keep hands-free listening open longer when nobody talks."
@@ -15,10 +15,10 @@ config_schema:
     type: bool
     default: true
     label: Keep the recorder closed while a turn runs or is spoken, so nothing is heard twice
-  road_mode:
+  hermes_voice_isolation:
     type: bool
-    default: false
-    label: In a car, let only a voice cut the spoken reply, not water, tyres or wind (tested on one drive in one car)
+    default: true
+    label: Hermes voice isolation, only a voice cuts the spoken reply, not road, wind or rain noise (the old name road_mode still works)
   long_wait:
     type: bool
     default: true

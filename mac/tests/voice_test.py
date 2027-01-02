@@ -107,7 +107,7 @@ class Stream:
 
 
 class Road(unittest.TestCase):
-    """road_mode: made-up road noise does not cut a reply, speech does. Not a real car."""
+    """Hermes voice isolation: made-up road noise does not cut a reply, speech does. Not a real car."""
     RATE = 48000
 
     def level(self, x, loud):
@@ -128,7 +128,7 @@ class Road(unittest.TestCase):
         whirr = sum(np.sin(k * turn + k) * k ** -0.8 for k in range(1, 21))
         return whirr + 0.6 * whirr.std() * band(60, 900) / band(60, 900).std()
 
-    def cut(self, sound, road):
+    def cut(self, sound, **settings):
         """Seconds into *sound* at which the reply would be cut, or None."""
         stream, hits = Stream(sound), []
         mode = types.SimpleNamespace(PLAYBACK_MIN_TRIGGER=1500.0, _import_audio=lambda: (None, np),
@@ -136,7 +136,7 @@ class Road(unittest.TestCase):
                                      _capture_until_quiet=lambda *_a, **_k: "taken")
         real, get = guard.time, guard._get
         guard.time = types.SimpleNamespace(monotonic=lambda: 1000 + stream.i / self.RATE)
-        guard._get = lambda key, default: road if key == "road_mode" else default
+        guard._get = lambda key, default: settings.get(key, default)
         guard._clips.clear(), guard._room.clear()
         try:
             guard._listen_isolated(mode, stream, self.RATE, lambda: stream.i + 3000 > len(stream.x), lambda: False,
@@ -150,16 +150,21 @@ class Road(unittest.TestCase):
         for seed, kind in enumerate(("water", "tyres", "wind", "engine")):
             with self.subTest(kind):
                 noise = self.level(self.noise(kind, 20, seed), 3000)
-                self.assertIsNone(self.cut(noise, road=True))
-                self.assertIsNotNone(self.cut(noise, road=False))     # the same noise does cut without it
+                self.assertIsNone(self.cut(noise))                    # nothing set: on
+                self.assertIsNotNone(self.cut(noise, hermes_voice_isolation=False))      # the same noise does cut without it
                 talk = self.level(self.noise(kind, 8, seed + 9), 600)
                 talk[4 * self.RATE:][:len(words)] += self.level(words, 3000)[:4 * self.RATE]
-                at = self.cut(talk, road=True)
+                at = self.cut(talk)
                 self.assertTrue(at and 4 < at < 7, at)
 
-    def test_it_is_off_by_default(self):
-        text = (MOD / "voice-echo-guard" / "plugin.yaml").read_text().split("road_mode:")[1]
-        self.assertIn("default: false", text.split("label:")[0])
+    def test_on_by_default_and_either_name_switches_it_off(self):
+        text = (MOD / "voice-echo-guard" / "plugin.yaml").read_text().split("hermes_voice_isolation:")[1]
+        self.assertIn("default: true", text.split("label:")[0])
+        noise, new, old = self.level(self.noise("tyres", 10, 1), 3000), "hermes_voice_isolation", "road_mode"
+        for on, settings in ((True, {}), (True, {new: True}), (True, {old: True}), (False, {new: False}), (False, {old: False}),
+                             (False, {new: True, old: False}), (False, {new: False, old: True})):
+            with self.subTest(settings):
+                self.assertEqual(self.cut(noise, **settings) is None, on)
 
 
 class Endpoint(unittest.TestCase):

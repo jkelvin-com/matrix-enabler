@@ -1,9 +1,17 @@
 # Changelog
 
+## v3.6.9.7 (2027-01-03)
+
+- Road mode is now called **Hermes voice isolation**, and it is **on by default** for everyone who installs echo-cancel (Mac). Only a voice cuts a spoken reply, not road, tyre, wind or rain noise. Installing this version over an older one switches it on, unless you set `road_mode` to false yourself.
+- Songs and other people can count as a voice, and a short word like "stop" can be missed. To switch it off: `./install.sh --no-hermes-voice-isolation`, or set `hermes_voice_isolation` to false. More in the [Mac guide](mac/README.md#hermes-voice-isolation).
+- The old key `road_mode` and the old flags `--road-mode` and `--no-road-mode` still work.
+- It is not Apple's Voice Isolation microphone mode, and not the `voice_isolation` setting of `voice-endpoint`.
+- Windows: not included, because echo-cancel is Mac only. No change except the version number and that note.
+
 ## v3.6.9.6 (2027-01-03)
 
 - Road mode (Mac, part of echo-cancel) has its own switch: `./install.sh --road-mode` and `./install.sh --no-road-mode`. It is for voice in a car: road, tyre, wind and rain noise no longer cut a spoken reply, your voice still does. Off by default.
-- Road mode passed its first real drive, one drive in one car. Songs and other people can still cut a reply, and one short word is often missed. What was tested and what was not is in the [Mac guide](mac/README.md#road-mode).
+- Road mode passed its first real drive, one drive in one car. Songs and other people can still cut a reply, and one short word is often missed. What was tested and what was not is in the [Mac guide](mac/README.md#hermes-voice-isolation).
 - The voice code itself is the same as in v3.6.9.5.
 - Windows: road mode is not included, because echo-cancel is Mac only. No change except the version number and that note.
 

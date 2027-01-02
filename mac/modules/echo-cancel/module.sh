@@ -5,35 +5,35 @@
 NAMES="voice-endpoint voice-echo-guard"
 MIC="$PLUGINS/voice-endpoint/vpmic"
 MIC_SRC="$MOD_DIR/voice-endpoint/vpmic.swift"
-ROAD_KEY=plugins.entries.voice-echo-guard.settings.road_mode
+VOICES=plugins.entries.voice-echo-guard.settings.hermes_voice_isolation
+VOICES_OLD=plugins.entries.voice-echo-guard.settings.road_mode   # its first name, still works
 
 # shellcheck disable=SC2086
 echo_remove() { plugins_remove $NAMES; drop_dirs; rm -rf "$MOD_STATE"; }
 
-# Road mode is one setting of voice-echo-guard, off by default. Only --road-mode and --no-road-mode touch it.
-road_switch() {
-  local now same=0
-  [ -n "${ROAD:-}" ] || return 0
-  if dry; then say "$MODULE: would switch road mode $ROAD"; return 0; fi
+# Hermes voice isolation is one setting of voice-echo-guard, on by default. Only its two flags touch it.
+# Off: an explicit false. On again: that false goes, under both names.
+voices_switch() {
+  local key same=0
+  [ -n "${ISOLATION:-}" ] || return 0
+  if dry; then say "$MODULE: would switch Hermes voice isolation $ISOLATION"; return 0; fi
   need_hermes
-  now="$(hermes config get "$ROAD_KEY" </dev/null 2>/dev/null || true)"
   if config_untouched; then same=1; fi
-  if [ "$ROAD" = on ] && [ "$now" != true ]; then
-    hermes config set "$ROAD_KEY" true </dev/null >/dev/null || { warn "$MODULE: Hermes did not switch on road mode."; return 1; }
-  elif [ "$ROAD" = off ] && [ -n "$now" ]; then
-    hermes config unset "$ROAD_KEY" </dev/null >/dev/null || { warn "$MODULE: Hermes did not switch off road mode."; return 1; }
+  if [ "$ISOLATION" = off ]; then
+    hermes config set "$VOICES" false </dev/null >/dev/null || { warn "$MODULE: Hermes did not switch off Hermes voice isolation."; return 1; }
+  else
+    for key in "$VOICES" "$VOICES_OLD"; do
+      [ "$(hermes config get "$key" </dev/null 2>/dev/null)" = false ] || continue
+      hermes config unset "$key" </dev/null >/dev/null || { warn "$MODULE: Hermes did not switch on Hermes voice isolation."; return 1; }
+    done
   fi
   if [ "$same" -eq 1 ]; then cp -p "$CONFIG" "$MOD_STATE/config.after"; fi
-  say "$MODULE: road mode is $ROAD."
-  if [ "$ROAD" = on ]; then
-    say "  Songs and passengers can still cut a reply, and one short word is often missed, so say a few."
-    say "  Off again: ./install.sh --no-road-mode"
-  fi
+  say "$MODULE: Hermes voice isolation is $ISOLATION."
 }
 
 module_install() {
   echo_install
-  road_switch
+  voices_switch
 }
 
 # shellcheck disable=SC2086
@@ -51,8 +51,12 @@ echo_install() {
     return 1
   fi
   say "$MODULE: installed. Start hermes again to use it. Your Terminal needs the Microphone permission."
-  say "  For Voice Isolation: while you talk, click the microphone in the menu bar and choose Mic Mode."
-  if [ -z "${ROAD:-}" ]; then say "  For voice in a car: ./install.sh --road-mode"; fi
+  say "  For Apple's own Voice Isolation: while you talk, click the microphone in the menu bar and choose Mic Mode."
+  if [ "${ISOLATION:-}" != off ]; then
+    say "  Hermes voice isolation is on, so only a voice cuts a spoken reply, unless you switched it off before."
+    say "  Songs and other people can count as a voice, and a short word like stop can be missed."
+    say "  Switch it off: ./install.sh --no-hermes-voice-isolation"
+  fi
 }
 
 module_uninstall() {

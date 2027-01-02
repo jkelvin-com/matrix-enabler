@@ -184,20 +184,27 @@ ok "echo-cancel: later edits of config.yaml survive uninstall" $r
 mkdir -p "$VP"; echo mine > "$VP/plugin.yaml"; snap before
 ! "$ROOT/install.sh" --echo-cancel >/dev/null 2>&1; r=$?; snap after; same before after || r=1; ok "echo-cancel: plugins of the same name are not touched" $r
 
-# Road mode: a setting of echo-cancel that only its own two flags touch.
+# Hermes voice isolation: on without any setting, and only its own flags touch it. road_mode is its first name.
 CFG() { cat "$HOME/.hermes/config.yaml" 2>/dev/null; }
-ON='# set: plugins.entries.voice-echo-guard.settings.road_mode=true'
-fresh road rich; snap before
-"$ROOT/install.sh" --no-road-mode > "$T/out"; r=$?; snap after; same before after && grep -q 'not installed' "$T/out" || r=1; ok "road mode: nothing to switch off without echo-cancel" $r
-"$ROOT/install.sh" --road-mode --dry-run > "$T/out"; r=$?; snap after; same before after && grep -q 'would switch road mode on' "$T/out" || r=1; ok "road mode: dry run changes nothing" $r
-"$ROOT/install.sh" --echo-cancel >/dev/null; r=$?; snap plain; ! CFG | grep -q road_mode || r=1; ok "road mode: off unless asked for" $r
-"$ROOT/install.sh" --road-mode > "$T/out"; r=$?; CFG | grep -qxF "$ON" && grep -q 'road mode is on' "$T/out" || r=1; snap on; ok "road mode: switches on over an installed echo-cancel" $r
-"$ROOT/install.sh" --road-mode >/dev/null; r=$?; "$ROOT/install.sh" --echo-cancel >/dev/null || r=1; snap after; same on after || r=1; ok "road mode: a second run or an update keeps it on" $r
-"$ROOT/install.sh" --no-road-mode >/dev/null; r=$?; snap after; same plain after || r=1; ok "road mode: off again leaves no trace" $r
-"$ROOT/install.sh" --road-mode >/dev/null; r=$?; "$ROOT/uninstall.sh" >/dev/null || r=1; snap after; same before after || r=1; ok "road mode: uninstall restores everything" $r
-"$ROOT/install.sh" --road-mode >/dev/null; r=$?; CFG | grep -qxF "$ON" && [ -e "$HOME/.hermes/plugins/voice-echo-guard/plugin.yaml" ] || r=1; ok "road mode: installs echo-cancel when it is missing" $r
+KEY='# set: plugins.entries.voice-echo-guard.settings'
+OFF="$KEY.hermes_voice_isolation=false"
+HVI="Hermes voice isolation"
+fresh isolation rich; snap before
+"$ROOT/install.sh" --no-hermes-voice-isolation > "$T/out"; r=$?; snap after; same before after && grep -q 'not installed' "$T/out" || r=1; ok "$HVI: nothing to switch off without echo-cancel" $r
+"$ROOT/install.sh" --echo-cancel --no-hermes-voice-isolation --dry-run > "$T/out"; r=$?; snap after; same before after && grep -q "would switch $HVI off" "$T/out" || r=1; ok "$HVI: dry run changes nothing" $r
+"$ROOT/install.sh" --echo-cancel > "$T/out"; r=$?; snap plain; ! CFG | grep -q "$KEY" && grep -q "$HVI is on" "$T/out" && grep -q 'no-hermes-voice-isolation' "$T/out" || r=1; ok "$HVI: on by default, and the installer says how to switch it off" $r
+"$ROOT/install.sh" --no-hermes-voice-isolation > "$T/out"; r=$?; CFG | grep -qxF "$OFF" && grep -q "$HVI is off" "$T/out" || r=1; snap off; ok "$HVI: switches off" $r
+"$ROOT/install.sh" --no-hermes-voice-isolation >/dev/null; r=$?; "$ROOT/install.sh" --echo-cancel >/dev/null || r=1; snap after; same off after || r=1; ok "$HVI: a second run or an update keeps it off" $r
+"$ROOT/install.sh" --hermes-voice-isolation >/dev/null; r=$?; snap after; same plain after || r=1; ok "$HVI: on again leaves no trace" $r
+"$ROOT/install.sh" --no-road-mode >/dev/null; r=$?; snap after; same off after || r=1; "$ROOT/install.sh" --road-mode >/dev/null || r=1; snap after; same plain after || r=1; ok "$HVI: the old flags still work" $r
+hermes config set plugins.entries.voice-echo-guard.settings.road_mode false; "$ROOT/install.sh" --hermes-voice-isolation >/dev/null; r=$?; ! CFG | grep -q "$KEY" || r=1; ok "$HVI: on again also clears the old key" $r
+"$ROOT/install.sh" --no-hermes-voice-isolation >/dev/null; r=$?; "$ROOT/uninstall.sh" >/dev/null || r=1; ! CFG | grep -q voice-e || r=1; ok "$HVI: uninstall takes the setting too" $r
+fresh isolation2 rich; snap before
+"$ROOT/install.sh" --echo-cancel --no-hermes-voice-isolation > "$T/out"; r=$?; CFG | grep -qxF "$OFF" && [ -e "$HOME/.hermes/plugins/voice-echo-guard/plugin.yaml" ] && ! grep -q "$HVI is on" "$T/out" || r=1; ok "$HVI: installs with it off when asked" $r
+"$ROOT/uninstall.sh" >/dev/null; r=$?; snap after; same before after || r=1; ok "$HVI: uninstall restores everything" $r
+"$ROOT/install.sh" --echo-cancel --no-hermes-voice-isolation >/dev/null; r=$?
 echo 'later: 1' >> "$HOME/.hermes/config.yaml"; "$ROOT/uninstall.sh" --echo-cancel >/dev/null || r=1
-[ "$(CFG)" = "$(printf '# my settings\nvoice:\n  auto_tts: true\nlater: 1')" ] || r=1; ok "road mode: later edits of config.yaml survive uninstall" $r
+[ "$(CFG)" = "$(printf '# my settings\nvoice:\n  auto_tts: true\nlater: 1')" ] || r=1; ok "$HVI: later edits of config.yaml survive uninstall" $r
 "$PY" "$ROOT/tests/voice_test.py" > "$T/out" 2>&1; r=$?; [ $r -eq 0 ] || cat "$T/out"
 ok "voice: $(grep -Eo 'Ran [0-9]+ tests|skipped.*' "$T/out" | tr '\n' ' ')" $r
 

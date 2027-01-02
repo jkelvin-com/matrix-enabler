@@ -6,8 +6,8 @@ A green on black, voice first setup for [Hermes Agent](https://github.com/NousRe
 
 | | Status | Start here |
 |---|---|---|
-| **Mac** | v3.6.9.6 | **[Mac guide](mac/README.md)** |
-| **Windows** | v3.6.9.6 beta, never run on a real Windows PC | **[Windows guide](windows/README.md)**, or [test it with your own AI](windows/FIX-WITH-AI.md) |
+| **Mac** | v3.6.9.7 | **[Mac guide](mac/README.md)** |
+| **Windows** | v3.6.9.7 beta, never run on a real Windows PC | **[Windows guide](windows/README.md)**, or [test it with your own AI](windows/FIX-WITH-AI.md) |
 
 Hermes Agent must be installed first. These commands only show what would change:
 
@@ -40,7 +40,7 @@ Then run `./install.sh` or `.\install.ps1` to pick from a menu.
 - **full-screen**: optional, the terminal opens in full screen
 - **voice-auto-on**: Hermes starts with voice mode on
 - **echo-cancel**: Mac only, talk over spoken replies without them cutting themselves off, even on loud speakers, and it stops listening when you stop talking, even in rain, and one sentence does not come in twice
-- **road mode**: new, a setting of echo-cancel for voice in a car, off by default. Road, tyre, wind and rain noise no longer cut a spoken reply, your voice still does. [How it works and what it cannot do](mac/README.md#road-mode)
+- **Hermes voice isolation**: Mac only, part of echo-cancel and on by default. Only a voice cuts a spoken reply, not road, tyre, wind or rain noise. Songs and other people can count as a voice, and a short word like "stop" can be missed. [How it works and how to switch it off](mac/README.md#hermes-voice-isolation)
 - **tasks-open**: the desktop app opens its running tasks list by itself
 - **chrome-bar-close**: closes Chrome's "automated test software" bar
 - **chrome-auto-allow**: see the warning above

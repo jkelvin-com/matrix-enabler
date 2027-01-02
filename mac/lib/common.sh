@@ -1,7 +1,7 @@
 # shellcheck shell=bash disable=SC2034
 # Shared helpers for install.sh and uninstall.sh. Works with the bash 3.2 that macOS ships.
 
-VERSION="3.6.9.6"
+VERSION="3.6.9.7"
 ALL_MODULES="terminal-look full-screen voice-auto-on echo-cancel tasks-open waveform-fix chrome-bar-close chrome-auto-allow auto-resume passwords-coded auto-handoff mac-alarm eleven-voice subagent-names"
 DEFAULT_MODULES="terminal-look voice-auto-on echo-cancel tasks-open chrome-bar-close chrome-auto-allow"
 

@@ -88,6 +88,9 @@ def load(isolation=True):
     ve._detector = lambda: (lambda pcm: float((np.abs(pcm) > 1500).sum()) / 16000)
     ve._iso["mic"] = mic.Isolated([sys.executable, HERE + "/fake_vpmic.py", ROOM])
     SET["voice_isolation"] = isolation
+    # The user of this room is one flat tone, which Hermes voice isolation ignores, as it should. Its pitch test has its own
+    # tests in voice_test.py, with spoken words. Here every loud sound is a voice, as for the speech detector above.
+    importlib.import_module("veg.echo_core").voiced = lambda x, bar=0.0: float(np.abs(x).max()) > 1500
     def nope(*a): raise RuntimeError("no afconvert in tests")
     veg._decode = nope
     veg.register(ctx); ve.register(ctx)

@@ -343,11 +343,11 @@ class EchoGuard:
 
 SAME, SURELY = 0.34, 0.36  # likeness above these: the clip and not a person; certainly the clip
 LOOKS = 3                  # loud blocks in a row that must agree on a person
-VOICED = 0.5               # road mode: a frame this periodic has a pitch
+VOICED = 0.5               # Hermes voice isolation: a frame this periodic has a pitch
 
 
 def voiced(x: np.ndarray, bar: float = 0.0) -> bool:
-    """Road mode: does *x* (about 0.6 s at 16 kHz) hold a voice? Water, tyres and wind have no pitch; an engine,
+    """Hermes voice isolation: does *x* (about 0.6 s at 16 kHz) hold a voice? Water, tyres and wind have no pitch; an engine,
     horn or siren has one, but neither its tone colour nor its pitch moves the way speech does. Frames well under *bar* do not count:
     that is the spoken reply leaking between two splashes."""
     size, n = 2048, 640                                   # 40 ms frames, every 20 ms
